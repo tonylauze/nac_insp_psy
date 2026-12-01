@@ -2660,7 +2660,7 @@ PAGE_STYLE = f"""<style>
 [data-testid="stMainBlockContainer"] {{padding-top: 2.3rem; padding-bottom: 2rem;}}
 [data-testid="stSidebar"] {{width: {SIDEBAR_WIDTH}px !important; min-width: {SIDEBAR_WIDTH}px !important;
                            max-width: {SIDEBAR_WIDTH}px !important;}}
-[data-testid="stSidebarContent"] {{padding-top: 0.55rem;}}
+[data-testid="stSidebarContent"] {{padding-top: 0.8rem;}}
 [data-testid="stNavSectionHeader"] p {{font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em;
                                        text-transform: uppercase; opacity: 0.75;}}
 [data-testid="stSidebarNavLink"] {{border: 1px solid rgba(49, 51, 63, 0.2); border-radius: 0.5rem;
@@ -2674,7 +2674,7 @@ PAGE_STYLE = f"""<style>
 .st-key-scenario_navigation, .st-key-nav_tree {{min-width:0; box-sizing:border-box;}}
 .st-key-scenario_navigation {{gap:.8rem !important;}}
 .st-key-scenario_navigation [data-testid="stVerticalBlock"] {{min-width:0;}}
-.psy-nav-label {{font-size:.71rem; font-weight:650; letter-spacing:.09em; text-transform:uppercase; opacity:.69; padding:.2rem .2rem .14rem;}}
+.psy-nav-label {{font-size:.72rem; font-weight:650; letter-spacing:.09em; text-transform:uppercase; opacity:.72; padding:.05rem .2rem .18rem; margin-top:-.05rem;}}
 .st-key-scenario_navigation [data-testid="stPageLink-NavLink"] {{
     box-sizing:border-box; width:100%; min-width:0; height:2.8rem; min-height:2.8rem;
     display:flex; align-items:center; gap:.55rem; border:1px solid rgba(120,98,98,.19);
@@ -2693,17 +2693,18 @@ PAGE_STYLE = f"""<style>
 .st-key-scenario_navigation .st-key-nav_projections_active [data-testid="stPageLink-NavLink"] *,
 .st-key-scenario_navigation .st-key-nav_studies_active [data-testid="stPageLink-NavLink"] *,
 .st-key-scenario_navigation .st-key-nav_tutorial_active [data-testid="stPageLink-NavLink"] * {{color:#fff !important;}}
-.psy-scenario-card {{box-sizing:border-box; position:relative; border:1px solid rgba(176,65,75,.13); border-radius:.85rem;
-    background:rgba(173,65,74,.055); padding:.65rem .78rem .7rem 1rem; overflow-wrap:anywhere;}}
-.psy-side-section {{font-size:.76rem; opacity:.74; line-height:1.3;}}
-.psy-side-scenario {{position:relative; font-size:1.08rem; font-weight:720; line-height:1.35; margin-top:.3rem;}}
-.psy-side-scenario:before {{content:""; position:absolute; left:-.55rem; top:.12rem; bottom:.12rem; width:3px; background:#c27d82; border-radius:3px;}}
-.st-key-nav_tree {{position:relative; padding-left:1.55rem; margin:0; gap:.65rem !important; overflow:visible;}}
+.psy-scenario-card {{box-sizing:border-box; border:1px solid rgba(176,65,75,.13); border-radius:.95rem;
+    background:rgba(173,65,74,.055); padding:.72rem .88rem .78rem .88rem; overflow-wrap:anywhere;}}
+.psy-side-section {{font-size:.77rem; opacity:.78; line-height:1.3;}}
+.psy-side-scenario {{font-size:1.08rem; font-weight:720; line-height:1.35; margin-top:.32rem;}}
+.st-key-nav_branch_box [data-testid="stVerticalBlockBorderWrapper"] {{border-radius:1rem; border:1px solid rgba(176,65,75,.12);
+    background:rgba(255,255,255,.96); box-shadow:0 2px 6px rgba(55,40,45,.03); padding:.42rem .55rem .38rem;}}
+.st-key-nav_tree {{position:relative; padding-left:1.55rem; margin:.12rem 0 0; gap:.62rem !important; overflow:visible;}}
 /* Même axe pour le tronc et les coudes ; la dernière branche termine le trait. */
-.st-key-nav_tree:before {{content:""; position:absolute; left:.42rem; top:-.8rem; bottom:2.03rem;
+.st-key-nav_tree:before {{content:""; position:absolute; left:.42rem; top:.08rem; bottom:1.95rem;
     width:1.5px; background:#cbb5b4; border-radius:2px; pointer-events:none;}}
-.psy-nav-pill {{display:inline-block; font-size:.70rem; font-weight:550; color:#a34e55;
-    background:rgba(173,65,74,.065); border-radius:999px; padding:.23rem .52rem; margin:.05rem 0 .1rem; line-height:1.35;}}
+.psy-nav-pill {{display:inline-block; font-size:.69rem; font-weight:560; color:#a34e55;
+    background:rgba(173,65,74,.065); border-radius:999px; padding:.22rem .52rem; margin:0 0 .14rem; line-height:1.35;}}
 .st-key-nav_leaf, .st-key-nav_leaf_eval {{position:relative; min-width:0; overflow:visible; min-height:2.8rem;}}
 .st-key-nav_leaf:before, .st-key-nav_leaf_eval:before {{content:""; position:absolute; box-sizing:border-box;
     left:-1.13rem; top:calc(50% - .65rem); width:1.13rem; height:.65rem;
@@ -2711,7 +2712,7 @@ PAGE_STYLE = f"""<style>
     border-bottom-left-radius:.65rem; pointer-events:none;}}
 .st-key-nav_leaf:after, .st-key-nav_leaf_eval:after {{content:""; position:absolute; z-index:1; left:-3px; top:calc(50% - 3px);
     width:6px; height:6px; border-radius:50%; background:#bf7880; pointer-events:none;}}
-.psy-sidebar-separator {{height:1px; background:rgba(120,105,105,.16); margin:.38rem .2rem .12rem;}}
+.psy-sidebar-separator {{height:1px; background:rgba(120,105,105,.16); margin:.46rem .2rem .16rem;}}
 .st-key-nav_tutorial [data-testid="stPageLink-NavLink"],
 .st-key-nav_tutorial_active [data-testid="stPageLink-NavLink"] {{height:auto; min-height:3.35rem;}}
 .st-key-nav_tutorial [data-testid="stPageLink-NavLink"] p:after,
@@ -2828,12 +2829,13 @@ def render_sidebar_navigation(pages, current_page, scenario):
             nav_link("scenarios", "Scénarios", ":material/tune:")
             st.markdown('<div class="psy-scenario-card"><div class="psy-side-section">Scénario actif</div>'
                         f'<div class="psy-side-scenario">{escape(str(scenario["nom"]))}</div></div>', unsafe_allow_html=True)
-            with st.container(key="nav_tree", gap="small"):
+            with st.container(border=True, key="nav_branch_box"):
                 st.markdown('<span class="psy-nav-pill">Ce scénario alimente</span>', unsafe_allow_html=True)
-                with st.container(key="nav_leaf"):
-                    nav_link("projections", "Projections", ":material/map:")
-                with st.container(key="nav_leaf_eval"):
-                    nav_link("studies", "Évaluation", ":material/analytics:")
+                with st.container(key="nav_tree", gap="small"):
+                    with st.container(key="nav_leaf"):
+                        nav_link("projections", "Projections", ":material/map:")
+                    with st.container(key="nav_leaf_eval"):
+                        nav_link("studies", "Évaluation", ":material/analytics:")
             st.markdown('<div class="psy-sidebar-separator"></div>', unsafe_allow_html=True)
             nav_link("tutorial", "Tutoriel", ":material/school:")
         lines = [f"Origine : {scenario['origine']}", *scenario_short_lines(scenario)]
