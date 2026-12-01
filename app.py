@@ -2650,7 +2650,7 @@ def render_match_tab(matching, error, scenario, year, names):
 # ---------- Interface : navigation, Scénarios, Projections, Évaluation et Tutoriel ----------
 FAMILY_SUPPLY, FAMILY_DEMAND, FAMILY_MATCH = "Offre", "Demande", "Offre / demande"
 DEMAND_MEASURES = {"count": "personnes avec besoin potentiel", "rate": "pour 1 000 habitants"}
-SIDEBAR_WIDTH = 220  # Pixels.
+SIDEBAR_WIDTH = 256  # Pixels : place pour les branches et les libellés.
 # La carte suit la hauteur de la fenêtre : espace libre sous l'en-tête et les onglets,
 # multiplié par MAP_SCALE. Avec 1, titre, carte et sélecteurs tiennent sans défilement.
 MAP_RESERVED_HEIGHT = 305  # Pixels hors carte, mesurés sur la page Projections.
@@ -2669,38 +2669,56 @@ PAGE_STYLE = f"""<style>
 [data-testid="stSidebarNavLink"][aria-current="page"] {{background: #c53948; border-color: #c53948;}}
 [data-testid="stSidebarNavLink"][aria-current="page"] * {{color: #ffffff !important;}}
 
-/* Barre latérale : version organique, dans la charte historique. */
-.psy-nav-label {{font-size: .73rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; margin-bottom: .2rem;}}
-.psy-nav-pill {{display:inline-block; font-size: .72rem; font-weight: 650; color:#a24349; background:#f6e8e8;
-                border:1px solid #edd6d7; border-radius:999px; padding:.32rem .8rem; margin:.2rem 0 .75rem 0;}}
-.psy-side-section {{font-size: .78rem; color:#61656b; margin-bottom:.35rem;}}
-.psy-side-scenario {{font-size: 1.18rem; font-weight: 760; line-height:1.15; margin-top:.1rem; color:#22252a;}}
-.st-key-side_active_scenario [data-testid="stVerticalBlockBorderWrapper"] {{border-radius: 1.15rem; border: 1px solid rgba(201,57,72,.10);
-    background: linear-gradient(180deg, rgba(249,241,241,.92), rgba(255,255,255,.96)); box-shadow: 0 8px 24px rgba(60,65,75,.06);
-    padding: .4rem .2rem; border-left: 4px solid rgba(201,57,72,.7);}}
+/* Navigation : carte source, branches arrondies, aide indépendante. */
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{padding-left: .85rem; padding-right: .85rem;}}
+.st-key-scenario_navigation, .st-key-nav_tree {{min-width:0;}}
+.st-key-scenario_navigation [data-testid="stVerticalBlock"] {{gap: .55rem;}}
+.psy-nav-label {{font-size:.72rem; font-weight:700; letter-spacing:.075em; text-transform:uppercase; opacity:.72; padding:.25rem .25rem .05rem;}}
 .st-key-scenario_navigation [data-testid="stPageLink-NavLink"] {{
-    border: 1px solid rgba(49, 51, 63, 0.17); border-radius: 1rem; padding: 0.7rem 0.85rem; margin: 0;
-    min-height: 2.85rem; background: rgba(255,255,255,.97); box-shadow: 0 6px 18px rgba(55,60,70,.06);
+    box-sizing:border-box; width:100%; min-width:0; min-height:2.9rem; border:1px solid rgba(100,90,90,.16);
+    border-radius:.85rem; padding:.65rem .68rem; margin:0; background:var(--background-color,#fff);
+    box-shadow:0 3px 9px rgba(55,40,45,.055); transition:background .15s, border-color .15s;
 }}
-.st-key-scenario_navigation [data-testid="stPageLink-NavLink"] p {{font-size: 1.02rem; font-weight: 700;}}
-.st-key-nav_active [data-testid="stPageLink-NavLink"] {{background: linear-gradient(135deg, #c43f49, #b03e48); border-color: #b53c46; box-shadow: 0 12px 28px rgba(197,57,72,.22);}}
-.st-key-nav_active [data-testid="stPageLink-NavLink"] * {{color: #ffffff !important;}}
-.st-key-nav_active_top [data-testid="stPageLink-NavLink"] {{background: linear-gradient(135deg, #c43f49, #b03e48); border-color: #b53c46; box-shadow: 0 12px 28px rgba(197,57,72,.22);}}
-.st-key-nav_active_top [data-testid="stPageLink-NavLink"] * {{color: #ffffff !important;}}
-.st-key-nav_tree {{position: relative; margin-left: .35rem; padding-left: 1.6rem; margin-top: .1rem;}}
-.st-key-nav_tree::before {{content:""; position:absolute; left:.46rem; top:.1rem; bottom:1.05rem; width:3px;
-    background: linear-gradient(180deg, rgba(201,57,72,.28), rgba(201,57,72,.12)); border-radius:3px;}}
-.st-key-nav_leaf, .st-key-nav_leaf_eval {{position: relative; margin-bottom: .9rem;}}
-.st-key-nav_leaf::before, .st-key-nav_leaf_eval::before {{content:""; position:absolute; left:-1.12rem; top:50%; width:.92rem; height:2px;
-    background: rgba(144,149,157,.55); border-radius:2px; transform: translateY(-50%);}}
-.st-key-nav_leaf::after, .st-key-nav_leaf_eval::after {{content:""; position:absolute; left:-.34rem; top:calc(50% - 6px); width:12px; height:12px; border-radius:50%;
-    background: #cf6670; box-shadow: 0 0 0 4px rgba(207,102,112,.12);}}
-.st-key-nav_tutorial [data-testid="stPageLink-NavLink"] {{border-radius: 1rem; background: rgba(255,255,255,.96); box-shadow: 0 6px 18px rgba(55,60,70,.05);}}
-.st-key-sidebar_params [data-testid="stVerticalBlockBorderWrapper"] {{border-radius: 1.1rem; border: 1px solid rgba(49,51,63,.12);
-    background: linear-gradient(180deg, rgba(250,243,243,.95), rgba(255,255,255,.98)); box-shadow: 0 10px 24px rgba(55,60,70,.05); padding: .35rem .2rem .55rem;}}
-.psy-side-params-title {{font-size: .98rem; font-weight: 760; letter-spacing: .04em; text-transform: uppercase; color:#4d4f55; margin-bottom: .4rem;}}
-.psy-side-param {{font-size: .92rem; color:#3a3d42; margin: .28rem 0; line-height:1.35;}}
-.psy-side-param strong {{color:#24272c;}}
+.st-key-scenario_navigation [data-testid="stPageLink-NavLink"] p {{font-size:.96rem; font-weight:650; line-height:1.25;}}
+.st-key-scenario_navigation [data-testid="stPageLink-NavLink"]:hover {{border-color:#c53948; background:rgba(197,57,72,.055);}}
+.st-key-scenario_navigation .st-key-nav_scenarios_active [data-testid="stPageLink-NavLink"],
+.st-key-scenario_navigation .st-key-nav_projections_active [data-testid="stPageLink-NavLink"],
+.st-key-scenario_navigation .st-key-nav_studies_active [data-testid="stPageLink-NavLink"],
+.st-key-scenario_navigation .st-key-nav_tutorial_active [data-testid="stPageLink-NavLink"] {{
+    background:linear-gradient(135deg,#bd414b,#a64048); border-color:#ad404a; box-shadow:0 5px 13px rgba(170,55,65,.19);
+}}
+.st-key-scenario_navigation .st-key-nav_scenarios_active [data-testid="stPageLink-NavLink"] *,
+.st-key-scenario_navigation .st-key-nav_projections_active [data-testid="stPageLink-NavLink"] *,
+.st-key-scenario_navigation .st-key-nav_studies_active [data-testid="stPageLink-NavLink"] *,
+.st-key-scenario_navigation .st-key-nav_tutorial_active [data-testid="stPageLink-NavLink"] * {{color:#fff !important;}}
+.psy-scenario-card {{box-sizing:border-box; position:relative; border:1px solid rgba(176,65,75,.12); border-radius:1rem;
+    background:linear-gradient(135deg,rgba(197,57,72,.035),rgba(197,57,72,.10)); padding:.8rem .85rem .85rem 1rem;
+    overflow-wrap:anywhere;}}
+.psy-scenario-card:before {{content:""; position:absolute; left:.32rem; top:2.1rem; bottom:.75rem; width:4px; background:#cf7880; border-radius:8px;}}
+.psy-side-section {{font-size:.77rem; opacity:.76; line-height:1.35;}}
+.psy-side-scenario {{font-size:1.14rem; font-weight:750; line-height:1.3; margin-top:.24rem;}}
+.st-key-nav_tree {{position:relative; padding-left:1.65rem; margin-left:.25rem;}}
+.st-key-nav_tree:before {{content:""; position:absolute; left:.44rem; top:-.6rem; height:calc(100% - 1.45rem);
+    width:2px; background:#c9a7a5; border-radius:2px; pointer-events:none;}}
+.psy-nav-pill {{display:inline-block; font-size:.72rem; font-weight:650; color:#aa4951; background:rgba(197,57,72,.085);
+    border-radius:999px; padding:.26rem .65rem; margin:.05rem 0 .14rem; line-height:1.35;}}
+.st-key-nav_leaf, .st-key-nav_leaf_eval {{position:relative; min-width:0;}}
+.st-key-nav_leaf:before, .st-key-nav_leaf_eval:before {{content:""; position:absolute; left:-1.21rem; top:calc(50% - .8rem);
+    width:1.03rem; height:.8rem; border-left:2px solid #c9a7a5; border-bottom:2px solid #c9a7a5;
+    border-bottom-left-radius:.8rem; pointer-events:none;}}
+.st-key-nav_leaf:after, .st-key-nav_leaf_eval:after {{content:""; position:absolute; left:-.28rem; top:calc(50% - 4px);
+    width:8px; height:8px; border-radius:50%; background:#c66a73; pointer-events:none;}}
+.psy-sidebar-separator {{height:1px; background:rgba(120,105,105,.18); margin:.6rem .2rem .35rem;}}
+.psy-params-card {{border:1px solid rgba(140,90,90,.15); border-radius:.95rem; overflow:hidden; background:var(--background-color,#fff);
+    box-shadow:0 3px 10px rgba(55,40,45,.045); margin-top:.45rem;}}
+.psy-side-params-title {{display:flex; align-items:center; gap:.45rem; font-size:.73rem; font-weight:750; text-transform:uppercase;
+    letter-spacing:.035em; line-height:1.35; background:rgba(197,57,72,.07); padding:.65rem .7rem;}}
+.psy-side-params-title svg {{color:#b24b55; flex-shrink:0;}}
+.psy-params-body {{padding:.4rem .65rem .55rem;}}
+.psy-side-param {{display:flex; align-items:flex-start; gap:.45rem; font-size:.79rem; line-height:1.35; padding:.34rem 0; overflow-wrap:anywhere;}}
+.psy-param-icon {{display:flex; justify-content:center; align-items:center; width:1.45rem; height:1.45rem; flex-shrink:0;
+    border-radius:.4rem; background:rgba(197,57,72,.06); color:#a66a69;}}
+.psy-side-param strong {{font-weight:650;}}
 .psy-source-path {{font-size: .78rem; opacity: .75; font-weight: 600;}}
 .st-key-scenario_source {{border-left: 3px solid #c53948 !important;}}
 .st-key-map_box {{min-height: {round(MAP_SCALE * MAP_MIN_HEIGHT)}px; flex: 0 0 auto !important;}}
@@ -2775,37 +2793,51 @@ def scenario_short_lines(scenario):
             "Internat : correction " + ("active" if offre["internat"]["active"] else "désactivée")]
 
 
+def sidebar_icon(name):
+    """Pictogrammes décoratifs fixes : jamais de HTML fourni par l'utilisateur."""
+    paths = {
+        "settings": '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+        "origin": '<path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/>',
+        "places": '<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',
+        "foreign": '<path d="M22 2 9 15m13-13-7 20-4-9-9-4 20-7Z"/>',
+        "internat": '<path d="M3 5v15m18 0v-8H3m0 5h18M7 9h4v3H7zM11 9h6a4 4 0 0 1 4 4"/>',
+    }
+    return ('<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" '
+            'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+            + paths[name] + '</svg>')
+
+
 def render_sidebar_navigation(pages, current_page, scenario):
     """Deux branches de résultats alimentées par le scénario actif."""
-    def nav_link(key, label, icon, top=False, wrap_key=None):
+    def nav_link(key, label, icon):
         active = current_page.url_path == pages[key].url_path
-        base_key = wrap_key or f"navlink_{key}"
-        active_key = f"{base_key}_active_top" if (active and top) else (f"{base_key}_active" if active else base_key)
-        with st.container(key=active_key):
+        # Clé unique par page, même quand le tutoriel est ouvert.
+        with st.container(key=f"nav_{key}{'_active' if active else ''}"):
             st.page_link(pages[key], label=label, icon=icon, width="stretch")
 
     with st.sidebar:
-        with st.container(key="scenario_navigation"):
+        with st.container(key="scenario_navigation", gap="small"):
             st.markdown('<div class="psy-nav-label">Tableau de bord</div>', unsafe_allow_html=True)
-            nav_link("scenarios", "Scénarios", ":material/tune:", top=True, wrap_key="nav_scenarios")
-            with st.container(border=True, key="side_active_scenario"):
-                st.markdown('<div class="psy-side-section">⌄ Scénario actif</div>', unsafe_allow_html=True)
-                st.markdown(f'<div class="psy-side-scenario">{scenario["nom"]}</div>', unsafe_allow_html=True)
-            st.markdown('<div style="text-align:center"><span class="psy-nav-pill">Ce scénario alimente</span></div>', unsafe_allow_html=True)
-            with st.container(key="nav_tree"):
+            nav_link("scenarios", "Scénarios", ":material/tune:")
+            st.markdown('<div class="psy-scenario-card"><div class="psy-side-section">Scénario actif</div>'
+                        f'<div class="psy-side-scenario">{escape(str(scenario["nom"]))}</div></div>', unsafe_allow_html=True)
+            with st.container(key="nav_tree", gap="small"):
+                st.markdown('<span class="psy-nav-pill">Ce scénario alimente</span>', unsafe_allow_html=True)
                 with st.container(key="nav_leaf"):
-                    nav_link("projections", "Projections", ":material/map:", wrap_key="nav_branch_projections")
+                    nav_link("projections", "Projections", ":material/map:")
                 with st.container(key="nav_leaf_eval"):
-                    nav_link("studies", "Évaluation", ":material/analytics:", wrap_key="nav_branch_evaluation")
-            st.divider()
-            with st.container(key="nav_tutorial_wrap"):
-                nav_link("tutorial", "Tutoriel", ":material/school:", wrap_key="nav_tutorial_link")
-        with st.container(border=True, key="sidebar_params"):
-            st.markdown('<div class="psy-side-params-title">Paramètres du scénario actif</div>', unsafe_allow_html=True)
-            st.markdown(f'<div class="psy-side-param"><strong>Origine :</strong> {scenario["origine"]}</div>', unsafe_allow_html=True)
-            for line in scenario_short_lines(scenario):
-                label, value = line.split(": ", 1) if ": " in line else (line, "")
-                st.markdown(f'<div class="psy-side-param"><strong>{label} :</strong> {value}</div>', unsafe_allow_html=True)
+                    nav_link("studies", "Évaluation", ":material/analytics:")
+            st.markdown('<div class="psy-sidebar-separator"></div>', unsafe_allow_html=True)
+            nav_link("tutorial", "Tutoriel", ":material/school:")
+        lines = [f"Origine : {scenario['origine']}", *scenario_short_lines(scenario)]
+        items = []
+        for icon, line in zip(("origin", "places", "foreign", "internat"), lines):
+            label, _, value = line.partition(": ")
+            items.append(f'<div class="psy-side-param"><span class="psy-param-icon">{sidebar_icon(icon)}</span>'
+                         f'<span><strong>{escape(label)} :</strong> {escape(value)}</span></div>')
+        st.markdown('<div class="psy-params-card"><div class="psy-side-params-title">'
+                    + sidebar_icon("settings") + '<span>Paramètres du scénario actif</span></div>'
+                    + '<div class="psy-params-body">' + ''.join(items) + '</div></div>', unsafe_allow_html=True)
 
 
 def render_scenario_source(scenario, context, labels, scenarios_page, destination, extra=None):
@@ -2986,7 +3018,8 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
 2. Ouvrez la page **Évaluation** dans la barre latérale. Choisissez la projection DREES et l'année étudiée (2050 par défaut).
 3. Lisez les trois statistiques nationales : psychiatres supplémentaires dans les départements initialement sous-dotés, psychiatres supplémentaires dans les autres départements et nombre de départements sortant du déficit.
 4. Recherchez les départements par leur nom ou leur code dans le filtre multisélection. Chaque département sélectionné apparaît sous forme de tag ; retirez tous les tags pour afficher tous les départements comparables. Le filtre ne change pas les statistiques nationales.
-5. Sur le graphique, chaque ligne correspond à un département, classé du plus déficitaire au plus excédentaire avant politiques. Le cercle creux représente le solde sans politiques et le cercle plein le solde avec politiques. À gauche de zéro, le solde est négatif (rouge) ; à droite, il est positif (vert). La ligne verticale à zéro représente la cible centrale ; un segment qui la franchit de gauche à droite indique une sortie du déficit. Survolez les points pour lire les valeurs précises. Les axes sont linéaires, en nombre de psychiatres, et le graphique s'adapte aux départements affichés.
+5. Sur le graphique, chaque ligne correspond à un département, classé du plus déficitaire au plus excédentaire avant politiques. Le cercle creux représente le solde sans politiques et le cercle plein le solde avec politiques. À gauche de zéro, le solde est négatif (rouge) ; à droite, il est positif (vert). La ligne verticale à zéro représente la cible centrale ; un segment qui la franchit de gauche à droite indique une sortie du déficit. Survolez les points pour lire les valeurs précises. L'axe est linéaire et s'adapte aux départements affichés.
+6. Choisissez l'unité du graphique : nombre de psychiatres (solde brut), solde pour 100 000 habitants (solde brut × 100 000 / population totale projetée), ou solde annuel d'actes par habitant (indicateur déjà présent dans Projections → Offre / demande). Les deux simulations utilisent la même population. Le tri est recalculé dans l'unité choisie. Les statistiques nationales restent en effectifs bruts et le périmètre des départements comparables est inchangé.
 """)
         st.info("Avant et après désignent deux simulations de la même année, pas deux dates différentes. "
                 "La comparaison neutralise uniquement les hausses de places, les hausses de diplômés à l'étranger et les politiques nationales de demande. "
@@ -3601,7 +3634,7 @@ def policy_comparison(reference, context, matching_context, scenario, demand,
         matching_context["baseline"], matching_context["anchor"], activity)
     detail_after = matching["detail"]
     keys = ["dep", "annee", "scenario"]
-    measures = ["effectif", "psychiatres_cibles", "solde_psychiatres", "persons_with_need", "population_total"]
+    measures = ["effectif", "psychiatres_cibles", "solde_psychiatres", "persons_with_need", "population_total", "solde_actes_habitant"]
     compared = detail_before[keys + measures].merge(
         detail_after[keys + measures], on=keys, suffixes=("_avant", "_apres"),
         how="outer", indicator=True, validate="one_to_one")
@@ -3618,7 +3651,7 @@ def policy_comparison(reference, context, matching_context, scenario, demand,
 def ensure_policy_comparison(reference, context, matching_context, scenario, demand,
                              matching, population=None, activity=None):
     """Cache propre à la session, distinct du rapprochement du scénario actif."""
-    key = matching["key"]
+    key = "evaluation_units_v1:" + matching["key"]
     saved = st.session_state.get("psy_policy_comparison", {})
     if saved.get("key") == key:
         return saved["detail"]
@@ -3648,18 +3681,47 @@ def policy_summary(rows):
             "n": len(rows)}
 
 
-def policy_comparison_figure(rows, names, year):
+EVALUATION_MEASURES = {
+    "count": ("Nombre de psychiatres", "psychiatres", 1, 1.0),
+    "density": ("Psychiatres pour 100 000 habitants", "psychiatres / 100 000 hab.", 2, .05),
+    "acts": (ACTS_BALANCE, "actes / hab. / an", 3, .005),
+}
+
+
+def evaluation_display_values(rows, measure):
+    """Valeurs signées, même population totale projetée dans les deux simulations."""
+    if measure not in EVALUATION_MEASURES:
+        raise ValueError("Unité d'évaluation inconnue.")
+    before = rows.solde_psychiatres_avant.to_numpy(dtype=float)
+    after = rows.solde_psychiatres_apres.to_numpy(dtype=float)
+    if measure == "density":
+        pop = rows.population_total_avant.to_numpy(dtype=float)
+        pop_after = rows.population_total_apres.to_numpy(dtype=float)
+        if (not np.isfinite(pop).all() or (pop <= 0).any()
+                or not np.allclose(pop, pop_after, atol=1e-8, rtol=0)):
+            raise ValueError("Population totale projetée absente, invalide ou différente avant/après.")
+        before, after = 100000 * before / pop, 100000 * after / pop
+    elif measure == "acts":
+        before = rows.solde_actes_habitant_avant.to_numpy(dtype=float)
+        after = rows.solde_actes_habitant_apres.to_numpy(dtype=float)
+    if not np.isfinite([before, after]).all():
+        raise ValueError("Valeurs d'évaluation non finies.")
+    return before, after
+
+
+def policy_comparison_figure(rows, names, year, measure="count"):
     """Graphique horizontal avant/après, trié par solde initial, sans troncature."""
     rows = rows[np.isfinite(rows.solde_psychiatres_avant) &
                 np.isfinite(rows.solde_psychiatres_apres)].copy()
     if rows.empty:
         raise ValueError("Aucun solde avant/après calculable pour cette année.")
-    rows = rows.sort_values(["solde_psychiatres_avant", "dep"], kind="stable")
-    before = rows.solde_psychiatres_avant.to_numpy(dtype=float)
-    after = rows.solde_psychiatres_apres.to_numpy(dtype=float)
+    title, unit, decimals, min_pad = EVALUATION_MEASURES[measure]
+    before, after = evaluation_display_values(rows, measure)
+    rows = rows.assign(display_before=before, display_after=after).sort_values(["display_before", "dep"], kind="stable")
+    before, after = rows.display_before.to_numpy(), rows.display_after.to_numpy()
     labels = [f"{dep} · {names.get(dep, dep)}" for dep in rows.dep]
     lo, hi = min(0., before.min(), after.min()), max(0., before.max(), after.max())
-    pad = max(1., .07 * (hi - lo))
+    pad = max(min_pad, .07 * (hi - lo))
     lo, hi = lo - pad, hi + pad
     fig = go.Figure()
     fig.add_vrect(x0=lo, x1=0, fillcolor="#fbecef", opacity=.45, line_width=0, layer="below")
@@ -3675,22 +3737,28 @@ def policy_comparison_figure(rows, names, year):
                             rows.psychiatres_cibles_avant, rows.psychiatres_cibles_apres,
                             rows.persons_with_need_avant, rows.persons_with_need_apres,
                             rows.effectif_apres-rows.effectif_avant,
-                            rows.psychiatres_cibles_avant-rows.psychiatres_cibles_apres])
-    hover = ("<b>%{y}</b><br>Solde sans politiques : %{customdata[0]:+.2f}"
-             "<br>Solde avec politiques : %{customdata[1]:+.2f}"
-             "<br>Gain de solde : %{customdata[2]:+.2f} psychiatres"
+                            rows.psychiatres_cibles_avant-rows.psychiatres_cibles_apres,
+                            rows.solde_psychiatres_avant, rows.solde_psychiatres_apres,
+                            rows.population_total_avant])
+    hover = ("<b>%{y}</b><br>Solde sans politiques : %{customdata[0]:+.3f} " + unit +
+             "<br>Solde avec politiques : %{customdata[1]:+.3f} " + unit +
+             "<br>Gain de solde : %{customdata[2]:+.3f} " + unit +
              "<br>Effectif avant / après : %{customdata[3]:.2f} / %{customdata[4]:.2f}"
              "<br>Cible avant / après : %{customdata[5]:.2f} / %{customdata[6]:.2f}"
              "<br>Besoin avant / après : %{customdata[7]:.1f} / %{customdata[8]:.1f}"
              "<br>Psychiatres supplémentaires : %{customdata[9]:+.2f}"
-             "<br>Réduction de la cible : %{customdata[10]:+.2f}")
+             "<br>Réduction de la cible : %{customdata[10]:+.2f}"
+             "<br>Solde brut avant / après : %{customdata[11]:+.2f} / %{customdata[12]:+.2f} psychiatres"
+             "<br>Population totale : %{customdata[13]:,.0f}")
     def colors(values):
         return np.where(values < -1e-8, "#b83c4c", np.where(values > 1e-8, "#22834e", "#64748b")).tolist()
     # Cercle creux plus grand : il reste visible lorsque les deux soldes coïncident.
-    for values, label, symbol, size in ((before, "Sans politiques (avant)", "circle-open", 12),
-                                        (after, "Avec politiques (après)", "circle", 8)):
+    signs_before = rows.solde_psychiatres_avant.to_numpy() if measure != "acts" else before
+    signs_after = rows.solde_psychiatres_apres.to_numpy() if measure != "acts" else after
+    for values, signs, label, symbol, size in ((before, signs_before, "Sans politiques (avant)", "circle-open", 12),
+                                        (after, signs_after, "Avec politiques (après)", "circle", 8)):
         fig.add_trace(go.Scatter(x=values, y=labels, mode="markers", name=label, showlegend=False,
-            customdata=data, marker=dict(symbol=symbol, size=size, color=colors(values), line=dict(width=2 if symbol == "circle-open" else 0)),
+            customdata=data, marker=dict(symbol=symbol, size=size, color=colors(signs), line=dict(width=2 if symbol == "circle-open" else 0)),
             hovertemplate=hover + "<extra>" + label + "</extra>"))
         # Légende indépendante du signe du premier département.
         fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=label,
@@ -3699,16 +3767,16 @@ def policy_comparison_figure(rows, names, year):
     if len(rows) <= 12:
         for label, a, b in zip(labels, before, after):
             if abs(a-b) < .055*(hi-lo):
-                fig.add_annotation(x=max(a,b), y=label, text=f"{a:+.1f} → {b:+.1f}", showarrow=False,
+                fig.add_annotation(x=max(a,b), y=label, text=f"{a:+.{decimals}f} → {b:+.{decimals}f}", showarrow=False,
                                    xanchor="left", xshift=9, font=dict(size=10), yshift=11)
             else:
                 for value in (a,b):
-                    fig.add_annotation(x=value,y=label,text=f"{value:+.1f}",showarrow=False,yshift=12,font=dict(size=10))
+                    fig.add_annotation(x=value,y=label,text=f"{value:+.{decimals}f}",showarrow=False,yshift=12,font=dict(size=10))
         # Réserver de l'espace aux annotations latérales.
         hi += .12*(hi-lo)
-    fig.update_layout(title=f"Solde de psychiatres avant et après les politiques — {year}",
+    fig.update_layout(title=f"Solde avant et après les politiques — {year}",
         height=max(370, 155+33*len(rows)),
-        xaxis=dict(title="Solde par rapport à la cible centrale (nombre de psychiatres)", range=[lo,hi], zeroline=False, type="linear", side="top"),
+        xaxis=dict(title=f"Solde par rapport à la cible ({unit})", range=[lo,hi], zeroline=False, type="linear", side="top"),
         yaxis=dict(title=None, type="category", categoryorder="array", categoryarray=labels, autorange="reversed", automargin=True),
         dragmode="zoom", hovermode="closest", legend=dict(orientation="h", y=-.015, x=0, yanchor="top"),
         margin=dict(l=20,r=35,t=100,b=65), separators=", ")
@@ -3793,13 +3861,24 @@ def render_studies_content(reference, context, matching_context, scenario, deman
         format_func=lambda d: f"{names.get(d, d)} ({d})", placeholder="Tous les départements — rechercher par nom ou code",
         help="Ajoutez des départements sous forme de tags. Aucun tag = tous les départements comparables.")
     shown = comparable[comparable.dep.isin(departments)] if departments else comparable
+    measure = st.radio("Unité du graphique", list(EVALUATION_MEASURES),
+                       format_func=lambda key: EVALUATION_MEASURES[key][0],
+                       horizontal=True, key="evaluation_measure")
+    explanations = {
+        "count": "Effectif disponible − effectif cible. Mesure l'ampleur absolue du manque ou du surplus.",
+        "density": "(Effectif disponible − effectif cible) × 100 000 / population totale projetée. "
+                   "Compare des territoires de tailles différentes ; ce n'est pas la densité brute de praticiens.",
+        "acts": "Actes mobilisables pour le besoin sélectionné − actes nécessaires, divisés par la population totale. "
+                "C'est le même indicateur que dans Projections → Offre / demande.",
+    }
+    st.caption(explanations[measure])
     st.caption(f"{len(shown)} département(s) affiché(s) sur {len(comparable)} comparables. "
-               "Les statistiques ci-dessus restent nationales, quel que soit le filtre.")
+               "Les statistiques ci-dessus restent nationales et en effectifs bruts, quels que soient le filtre et l'unité.")
     st.caption("Cercle creux : sans politiques ; cercle plein : avec politiques. Rouge : déficit ; vert : surplus ; "
-               "gris : à la cible. La ligne verticale en zéro représente la cible centrale. "
+               "gris : à l'équilibre. La ligne verticale en zéro représente l'équilibre offre / demande. "
                "Le passage de gauche à droite de cette ligne signale une sortie du déficit. "
-               "Survolez les points pour lire les valeurs exactes. Les départements sont triés selon leur solde initial.")
-    st.plotly_chart(policy_comparison_figure(shown, names, year), width="stretch", key="evaluation_policy_chart",
+               "Survolez les points pour lire les valeurs exactes. Les départements sont triés selon leur solde initial dans l'unité choisie.")
+    st.plotly_chart(policy_comparison_figure(shown, names, year, measure), width="stretch", key="evaluation_policy_chart",
                     config={"scrollZoom": False, "displayModeBar": True, "displaylogo": False})
 
 
