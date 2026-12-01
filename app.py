@@ -22,9 +22,9 @@ Interface : quatre pages réunies dans le « Tableau de bord » de la barre lat�
     « Appliquer » et reviennent au scénario Base dans une nouvelle session.
   - Projections : carte et sélecteurs (thème, indicateur, projection DREES, année),
     puis les onglets de diagnostic du scénario actif.
-  - Études : comparaison territoriale du scénario actif avec et sans politiques publiques.
+  - Évaluation : comparaison territoriale du scénario actif avec et sans politiques publiques.
   - Tutoriel : prise en main, scénarios et lecture des résultats.
-Projections et Études sont deux branches indépendantes du même scénario appliqué.
+Projections et Évaluation sont deux branches indépendantes du même scénario appliqué.
 
 Si les projections régionales de psychiatrie manquent, repli AUTOMATIQUE :
     N_dep(t, s) = N_RPPS_dep(b) * N_DREES_France(t, s) / N_DREES_France(b, s)
@@ -2647,7 +2647,7 @@ def render_match_tab(matching, error, scenario, year, names):
             st.markdown(f"[{label}]({url})")
 
 
-# ---------- Interface : navigation, Scénarios, Projections, Études et Tutoriel ----------
+# ---------- Interface : navigation, Scénarios, Projections, Évaluation et Tutoriel ----------
 FAMILY_SUPPLY, FAMILY_DEMAND, FAMILY_MATCH = "Offre", "Demande", "Offre / demande"
 DEMAND_MEASURES = {"count": "personnes avec besoin potentiel", "rate": "pour 1 000 habitants"}
 SIDEBAR_WIDTH = 220  # Pixels.
@@ -2660,7 +2660,7 @@ PAGE_STYLE = f"""<style>
 [data-testid="stMainBlockContainer"] {{padding-top: 2.3rem; padding-bottom: 2rem;}}
 [data-testid="stSidebar"] {{width: {SIDEBAR_WIDTH}px !important; min-width: {SIDEBAR_WIDTH}px !important;
                            max-width: {SIDEBAR_WIDTH}px !important;}}
-[data-testid="stSidebarContent"] {{padding-top: 0.4rem;}}
+[data-testid="stSidebarContent"] {{padding-top: 0.55rem;}}
 [data-testid="stNavSectionHeader"] p {{font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em;
                                        text-transform: uppercase; opacity: 0.75;}}
 [data-testid="stSidebarNavLink"] {{border: 1px solid rgba(49, 51, 63, 0.2); border-radius: 0.5rem;
@@ -2668,22 +2668,39 @@ PAGE_STYLE = f"""<style>
 [data-testid="stSidebarNavLink"] p {{font-size: 1.02rem; font-weight: 600;}}
 [data-testid="stSidebarNavLink"][aria-current="page"] {{background: #c53948; border-color: #c53948;}}
 [data-testid="stSidebarNavLink"][aria-current="page"] * {{color: #ffffff !important;}}
-/* Navigation en arborescence : réutilise la charte rouge et les bordures d'origine. */
+
+/* Barre latérale : version organique, dans la charte historique. */
+.psy-nav-label {{font-size: .73rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; margin-bottom: .2rem;}}
+.psy-nav-pill {{display:inline-block; font-size: .72rem; font-weight: 650; color:#a24349; background:#f6e8e8;
+                border:1px solid #edd6d7; border-radius:999px; padding:.32rem .8rem; margin:.2rem 0 .75rem 0;}}
+.psy-side-section {{font-size: .78rem; color:#61656b; margin-bottom:.35rem;}}
+.psy-side-scenario {{font-size: 1.18rem; font-weight: 760; line-height:1.15; margin-top:.1rem; color:#22252a;}}
+.st-key-side_active_scenario [data-testid="stVerticalBlockBorderWrapper"] {{border-radius: 1.15rem; border: 1px solid rgba(201,57,72,.10);
+    background: linear-gradient(180deg, rgba(249,241,241,.92), rgba(255,255,255,.96)); box-shadow: 0 8px 24px rgba(60,65,75,.06);
+    padding: .4rem .2rem; border-left: 4px solid rgba(201,57,72,.7);}}
 .st-key-scenario_navigation [data-testid="stPageLink-NavLink"] {{
-    border: 1px solid rgba(49, 51, 63, 0.2); border-radius: 0.5rem;
-    padding: 0.55rem 0.65rem; margin: 0; min-height: 2.5rem;
+    border: 1px solid rgba(49, 51, 63, 0.17); border-radius: 1rem; padding: 0.7rem 0.85rem; margin: 0;
+    min-height: 2.85rem; background: rgba(255,255,255,.97); box-shadow: 0 6px 18px rgba(55,60,70,.06);
 }}
-.st-key-scenario_navigation [data-testid="stPageLink-NavLink"] p {{font-size: 1.02rem; font-weight: 600;}}
-.st-key-nav_active [data-testid="stPageLink-NavLink"] {{background: #c53948; border-color: #c53948;}}
+.st-key-scenario_navigation [data-testid="stPageLink-NavLink"] p {{font-size: 1.02rem; font-weight: 700;}}
+.st-key-nav_active [data-testid="stPageLink-NavLink"] {{background: linear-gradient(135deg, #c43f49, #b03e48); border-color: #b53c46; box-shadow: 0 12px 28px rgba(197,57,72,.22);}}
 .st-key-nav_active [data-testid="stPageLink-NavLink"] * {{color: #ffffff !important;}}
-.st-key-nav_results {{border-left: 1px solid rgba(128,128,128,.55); margin-left: .55rem; padding-left: .85rem;}}
-.st-key-nav_results [data-testid="stPageLink"] {{position: relative;}}
-.st-key-nav_results [data-testid="stPageLink"]::before {{
-    content: ""; position: absolute; top: 50%; left: -.85rem; width: .75rem;
-    border-top: 1px solid rgba(128,128,128,.65); pointer-events: none;
-}}
-.psy-nav-label {{font-size: .73rem; font-weight: 600; letter-spacing: .045em; text-transform: uppercase; opacity: .75;}}
-.psy-nav-arrow {{font-size: .78rem; opacity: .85; line-height: 1.4;}}
+.st-key-nav_active_top [data-testid="stPageLink-NavLink"] {{background: linear-gradient(135deg, #c43f49, #b03e48); border-color: #b53c46; box-shadow: 0 12px 28px rgba(197,57,72,.22);}}
+.st-key-nav_active_top [data-testid="stPageLink-NavLink"] * {{color: #ffffff !important;}}
+.st-key-nav_tree {{position: relative; margin-left: .35rem; padding-left: 1.6rem; margin-top: .1rem;}}
+.st-key-nav_tree::before {{content:""; position:absolute; left:.46rem; top:.1rem; bottom:1.05rem; width:3px;
+    background: linear-gradient(180deg, rgba(201,57,72,.28), rgba(201,57,72,.12)); border-radius:3px;}}
+.st-key-nav_leaf, .st-key-nav_leaf_eval {{position: relative; margin-bottom: .9rem;}}
+.st-key-nav_leaf::before, .st-key-nav_leaf_eval::before {{content:""; position:absolute; left:-1.12rem; top:50%; width:.92rem; height:2px;
+    background: rgba(144,149,157,.55); border-radius:2px; transform: translateY(-50%);}}
+.st-key-nav_leaf::after, .st-key-nav_leaf_eval::after {{content:""; position:absolute; left:-.34rem; top:calc(50% - 6px); width:12px; height:12px; border-radius:50%;
+    background: #cf6670; box-shadow: 0 0 0 4px rgba(207,102,112,.12);}}
+.st-key-nav_tutorial [data-testid="stPageLink-NavLink"] {{border-radius: 1rem; background: rgba(255,255,255,.96); box-shadow: 0 6px 18px rgba(55,60,70,.05);}}
+.st-key-sidebar_params [data-testid="stVerticalBlockBorderWrapper"] {{border-radius: 1.1rem; border: 1px solid rgba(49,51,63,.12);
+    background: linear-gradient(180deg, rgba(250,243,243,.95), rgba(255,255,255,.98)); box-shadow: 0 10px 24px rgba(55,60,70,.05); padding: .35rem .2rem .55rem;}}
+.psy-side-params-title {{font-size: .98rem; font-weight: 760; letter-spacing: .04em; text-transform: uppercase; color:#4d4f55; margin-bottom: .4rem;}}
+.psy-side-param {{font-size: .92rem; color:#3a3d42; margin: .28rem 0; line-height:1.35;}}
+.psy-side-param strong {{color:#24272c;}}
 .psy-source-path {{font-size: .78rem; opacity: .75; font-weight: 600;}}
 .st-key-scenario_source {{border-left: 3px solid #c53948 !important;}}
 .st-key-map_box {{min-height: {round(MAP_SCALE * MAP_MIN_HEIGHT)}px; flex: 0 0 auto !important;}}
@@ -2759,35 +2776,42 @@ def scenario_short_lines(scenario):
 
 
 def render_sidebar_navigation(pages, current_page, scenario):
-    """Les deux pages de résultats dépendent du scénario, pas l'une de l'autre."""
-    def nav_link(key, label, icon):
+    """Deux branches de résultats alimentées par le scénario actif."""
+    def nav_link(key, label, icon, top=False):
         active = current_page.url_path == pages[key].url_path
-        # Une seule page est active : la clé est unique dans cette exécution.
-        with st.container(key="nav_active" if active else f"nav_{key}"):
+        active_key = "nav_active_top" if (active and top) else ("nav_active" if active else f"nav_{key}")
+        with st.container(key=active_key):
             st.page_link(pages[key], label=label, icon=icon, width="stretch")
 
     with st.sidebar:
         with st.container(key="scenario_navigation"):
             st.markdown('<div class="psy-nav-label">Tableau de bord</div>', unsafe_allow_html=True)
-            nav_link("scenarios", "Scénarios", ":material/tune:")
-            st.markdown('<div class="psy-nav-arrow">↓ Scénario actif</div>', unsafe_allow_html=True)
-            st.markdown(f"**{scenario['nom']}**")
-            st.markdown('<div class="psy-nav-arrow">↓ Alimente les deux pages</div>', unsafe_allow_html=True)
-            with st.container(key="nav_results", gap="small"):
-                nav_link("projections", "Projections", ":material/map:")
-                nav_link("studies", "Études", ":material/analytics:")
+            nav_link("scenarios", "Scénarios", ":material/tune:", top=True)
+            with st.container(border=True, key="side_active_scenario"):
+                st.markdown('<div class="psy-side-section">⌄ Scénario actif</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="psy-side-scenario">{scenario["nom"]}</div>', unsafe_allow_html=True)
+            st.markdown('<div style="text-align:center"><span class="psy-nav-pill">Ce scénario alimente</span></div>', unsafe_allow_html=True)
+            with st.container(key="nav_tree"):
+                with st.container(key="nav_leaf"):
+                    nav_link("projections", "Projections", ":material/map:")
+                with st.container(key="nav_leaf_eval"):
+                    nav_link("studies", "Évaluation", ":material/analytics:")
             st.divider()
-            nav_link("tutorial", "Tutoriel", ":material/school:")
-        st.caption("PARAMÈTRES DU SCÉNARIO ACTIF")
-        st.caption(f"Origine : {scenario['origine']}")
-        st.caption("  \n".join(scenario_short_lines(scenario)))
+            with st.container(key="nav_tutorial"):
+                nav_link("tutorial", "Tutoriel", ":material/school:")
+        with st.container(border=True, key="sidebar_params"):
+            st.markdown('<div class="psy-side-params-title">Paramètres du scénario actif</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="psy-side-param"><strong>Origine :</strong> {scenario["origine"]}</div>', unsafe_allow_html=True)
+            for line in scenario_short_lines(scenario):
+                label, value = line.split(": ", 1) if ": " in line else (line, "")
+                st.markdown(f'<div class="psy-side-param"><strong>{label} :</strong> {value}</div>', unsafe_allow_html=True)
 
 
 def render_scenario_source(scenario, context, labels, scenarios_page, destination, extra=None):
     """Bandeau commun, fond natif et accent rouge de la charte existante."""
     description = {
         "Projections": "Les résultats ci-dessous sont calculés à partir de ce scénario appliqué.",
-        "Études": "Comparaison de ce scénario avec son équivalent sans politiques publiques, à hypothèses structurelles identiques.",
+        "Évaluation": "Comparaison de ce scénario avec son équivalent sans politiques publiques, à hypothèses structurelles identiques.",
     }[destination]
     with st.container(border=True, key="scenario_source"):
         info, actions = st.columns([3.5, 1.5], vertical_alignment="center")
@@ -2817,8 +2841,8 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
     with st.container(border=True):
         st.markdown("**Un scénario, deux pages de résultats**")
         st.markdown("Scénarios → **Projections** : consulter les résultats du scénario appliqué.  \n"
-                    "Scénarios → **Études** : mesurer l'effet de ses politiques publiques.")
-        st.caption("Les deux pages utilisent le même scénario actif. Il n'est pas nécessaire de passer par Projections pour ouvrir Études. Les modifications du brouillon ne sont prises en compte qu'après avoir cliqué sur Appliquer.")
+                    "Scénarios → **Évaluation** : mesurer l'effet de ses politiques publiques.")
+        st.caption("Les deux pages utilisent le même scénario actif. Il n'est pas nécessaire de passer par Projections pour ouvrir Évaluation. Les modifications du brouillon ne sont prises en compte qu'après avoir cliqué sur Appliquer.")
     scenarios_link, projections_link, studies_link = st.columns(3)
     scenarios_link.page_link(scenarios_page, label="Ouvrir les scénarios", icon=":material/tune:")
     projections_link.page_link(projections_page, label="Ouvrir les projections", icon=":material/map:")
@@ -2830,10 +2854,10 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
         st.subheader("Votre premier parcours")
         st.markdown("""
 1. Dans le **Tableau de bord** à gauche, ouvrez **Scénarios**. Pour commencer, choisissez **Base** puis **Appliquer**.
-2. Vous arrivez dans **Projections**. Le bandeau **Scénario actif** et la barre de gauche indiquent le scénario appliqué. Les flèches de navigation montrent que **Projections** et **Études** sont deux branches de ce scénario.
+2. Vous arrivez dans **Projections**. Le bandeau **Scénario actif** et la barre de gauche indiquent le scénario appliqué. Les flèches de navigation montrent que **Projections** et **Évaluation** sont deux branches de ce scénario.
 3. Dans **Carte et indicateurs**, les commandes sont **sous la carte** : faites défiler la page pour choisir le thème, l'indicateur, la projection DREES et l'année.
 4. Explorez ensuite les autres onglets pour comprendre les évolutions et les hypothèses. **Changer de scénario** vous ramène aux réglages.
-5. Ouvrez **Études** dans la barre latérale pour comparer automatiquement le scénario actif avec son équivalent sans politiques publiques. Vous pouvez aussi y accéder directement depuis **Scénarios** ; les deux pages de résultats n'imposent aucun ordre de consultation.
+5. Ouvrez **Évaluation** dans la barre latérale pour comparer automatiquement le scénario actif avec son équivalent sans politiques publiques. Vous pouvez aussi y accéder directement depuis **Scénarios** ; les deux pages de résultats n'imposent aucun ordre de consultation.
 """
         )
         a, b, c = st.columns(3)
@@ -2958,7 +2982,7 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
         st.subheader("Comparer avec et sans politiques publiques")
         st.markdown("""
 1. Configurez les politiques publiques de votre choix dans **Scénarios**, puis cliquez sur **Appliquer**.
-2. Ouvrez la page **Études** dans la barre latérale. Choisissez la projection DREES et l'année étudiée (2050 par défaut).
+2. Ouvrez la page **Évaluation** dans la barre latérale. Choisissez la projection DREES et l'année étudiée (2050 par défaut).
 3. Lisez les trois statistiques nationales : psychiatres supplémentaires dans les départements initialement sous-dotés, psychiatres supplémentaires dans les autres départements et nombre de départements sortant du déficit.
 4. Recherchez les départements par leur nom ou leur code dans le filtre multisélection. Chaque département sélectionné apparaît sous forme de tag ; retirez tous les tags pour afficher tous les départements comparables. Le filtre ne change pas les statistiques nationales.
 5. Sur le graphique, chaque ligne correspond à un département, classé du plus déficitaire au plus excédentaire avant politiques. Le cercle creux représente le solde sans politiques et le cercle plein le solde avec politiques. À gauche de zéro, le solde est négatif (rouge) ; à droite, il est positif (vert). La ligne verticale à zéro représente la cible centrale ; un segment qui la franchit de gauche à droite indique une sortie du déficit. Survolez les points pour lire les valeurs précises. Les axes sont linéaires, en nombre de psychiatres, et le graphique s'adapte aux départements affichés.
@@ -2987,7 +3011,7 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
             "Observez ensuite la montée des effets après les premières installations.\n"
             "6. Dans **Offre / demande**, examinez l'évolution de la cible et du manque en conservant "
             "les mêmes hypothèses de demande et d'activité. Exportez les scénarios et les résultats utiles pour votre comparaison.\n"
-            "7. Ouvrez **Études** : la comparaison avec et sans la hausse de places est calculée automatiquement, à hypothèses identiques."
+            "7. Ouvrez **Évaluation** : la comparaison avec et sans la hausse de places est calculée automatiquement, à hypothèses identiques."
         )
         st.info("Pour attribuer une différence à un levier, gardez les autres réglages identiques. "
                 "Changer simultanément la projection DREES, la population Insee et une politique rend leurs effets difficiles à distinguer.")
@@ -3001,10 +3025,10 @@ def render_scenarios_page(app, projections_page):
     registry, context, choices, labels = app["registry"], app["context"], app["choices"], app["labels"]
     predefined, active = app["predefined"], st.session_state.scenario_active
     st.title("Scénarios")
-    st.write("Définissez le scénario qui alimente les deux pages de résultats : Projections et Études. "
+    st.write("Définissez le scénario qui alimente les deux pages de résultats : Projections et Évaluation. "
              "Les modifications de votre brouillon ne sont utilisées qu'après avoir cliqué sur Appliquer.")
     st.caption("Scénarios → Projections : résultats du scénario actif.  \n"
-               "Scénarios → Études : effet de ses politiques publiques, à hypothèses identiques.")
+               "Scénarios → Évaluation : effet de ses politiques publiques, à hypothèses identiques.")
     if "scenario_error" in st.session_state:
         st.error(st.session_state.pop("scenario_error"))
     with st.container(border=True):
@@ -3774,15 +3798,15 @@ def render_studies_content(reference, context, matching_context, scenario, deman
                "gris : à la cible. La ligne verticale en zéro représente la cible centrale. "
                "Le passage de gauche à droite de cette ligne signale une sortie du déficit. "
                "Survolez les points pour lire les valeurs exactes. Les départements sont triés selon leur solde initial.")
-    st.plotly_chart(policy_comparison_figure(shown, names, year), width="stretch", key="studies_policy_chart",
+    st.plotly_chart(policy_comparison_figure(shown, names, year), width="stretch", key="evaluation_policy_chart",
                     config={"scrollZoom": False, "displayModeBar": True, "displaylogo": False})
 
 
 def render_studies_page(app, scenarios_page):
     """Page indépendante : mêmes données et calculs que Projections, sans rendu de carte."""
-    st.title("Études")
+    st.title("Évaluation")
     scenario = complete_matching(st.session_state.scenario_active, app["match_defaults"])
-    render_scenario_source(scenario, app["context"], app["labels"], scenarios_page, "Études")
+    render_scenario_source(scenario, app["context"], app["labels"], scenarios_page, "Évaluation")
     reference, context = app["reference"], app["context"]
     proposed = scenario["offre"]
     excluded = proposed["perimetre"]["exclure_pedopsychiatres"]
@@ -3806,7 +3830,7 @@ def render_studies_page(app, scenarios_page):
             matching = ensure_matching(st.session_state.psy_projection, demand, population,
                                        scenario["rapprochement"], matching_context, activity)
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError) as exc:
-        st.error(f"Étude indisponible : {exc}")
+        st.error(f"Évaluation indisponible : {exc}")
         return
     for message in policy_warnings(scenario.get("politiques", []), excluded):
         st.warning(message)
@@ -4052,7 +4076,7 @@ def main():
 
     pages["projections"] = st.Page(projections, title="Projections", icon=":material/map:", url_path="projections", default=True)
     pages["scenarios"] = st.Page(scenarios, title="Scénarios", icon=":material/tune:", url_path="scenarios")
-    pages["studies"] = st.Page(studies, title="Études", icon=":material/analytics:", url_path="etudes")
+    pages["studies"] = st.Page(studies, title="Évaluation", icon=":material/analytics:", url_path="evaluation")
     pages["tutorial"] = st.Page(tutorial, title="Tutoriel", icon=":material/school:", url_path="tutoriel")
     navigation = st.navigation([pages["scenarios"], pages["projections"], pages["studies"], pages["tutorial"]], position="hidden")
     render_sidebar_navigation(pages, navigation, st.session_state.scenario_active)
