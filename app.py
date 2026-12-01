@@ -24,6 +24,7 @@ Interface : quatre pages réunies dans le « Tableau de bord » de la barre lat�
     puis les onglets de diagnostic du scénario actif.
   - Études : comparaison territoriale du scénario actif avec et sans politiques publiques.
   - Tutoriel : prise en main, scénarios et lecture des résultats.
+Projections et Études sont deux branches indépendantes du même scénario appliqué.
 
 Si les projections régionales de psychiatrie manquent, repli AUTOMATIQUE :
     N_dep(t, s) = N_RPPS_dep(b) * N_DREES_France(t, s) / N_DREES_France(b, s)
@@ -2667,6 +2668,24 @@ PAGE_STYLE = f"""<style>
 [data-testid="stSidebarNavLink"] p {{font-size: 1.02rem; font-weight: 600;}}
 [data-testid="stSidebarNavLink"][aria-current="page"] {{background: #c53948; border-color: #c53948;}}
 [data-testid="stSidebarNavLink"][aria-current="page"] * {{color: #ffffff !important;}}
+/* Navigation en arborescence : réutilise la charte rouge et les bordures d'origine. */
+.st-key-scenario_navigation [data-testid="stPageLink-NavLink"] {{
+    border: 1px solid rgba(49, 51, 63, 0.2); border-radius: 0.5rem;
+    padding: 0.55rem 0.65rem; margin: 0; min-height: 2.5rem;
+}}
+.st-key-scenario_navigation [data-testid="stPageLink-NavLink"] p {{font-size: 1.02rem; font-weight: 600;}}
+.st-key-nav_active [data-testid="stPageLink-NavLink"] {{background: #c53948; border-color: #c53948;}}
+.st-key-nav_active [data-testid="stPageLink-NavLink"] * {{color: #ffffff !important;}}
+.st-key-nav_results {{border-left: 1px solid rgba(128,128,128,.55); margin-left: .55rem; padding-left: .85rem;}}
+.st-key-nav_results [data-testid="stPageLink"] {{position: relative;}}
+.st-key-nav_results [data-testid="stPageLink"]::before {{
+    content: ""; position: absolute; top: 50%; left: -.85rem; width: .75rem;
+    border-top: 1px solid rgba(128,128,128,.65); pointer-events: none;
+}}
+.psy-nav-label {{font-size: .73rem; font-weight: 600; letter-spacing: .045em; text-transform: uppercase; opacity: .75;}}
+.psy-nav-arrow {{font-size: .78rem; opacity: .85; line-height: 1.4;}}
+.psy-source-path {{font-size: .78rem; opacity: .75; font-weight: 600;}}
+.st-key-scenario_source {{border-left: 3px solid #c53948 !important;}}
 .st-key-map_box {{min-height: {round(MAP_SCALE * MAP_MIN_HEIGHT)}px; flex: 0 0 auto !important;}}
 
 .psy-territory-card {{max-width: 520px; background: #fff; color: #25282c; border: 1px solid #e0e3e6;
@@ -2739,11 +2758,50 @@ def scenario_short_lines(scenario):
             "Internat : correction " + ("active" if offre["internat"]["active"] else "désactivée")]
 
 
-def render_sidebar_summary(scenario):
+def render_sidebar_navigation(pages, current_page, scenario):
+    """Les deux pages de résultats dépendent du scénario, pas l'une de l'autre."""
+    def nav_link(key, label, icon):
+        active = current_page.url_path == pages[key].url_path
+        # Une seule page est active : la clé est unique dans cette exécution.
+        with st.container(key="nav_active" if active else f"nav_{key}"):
+            st.page_link(pages[key], label=label, icon=icon, width="stretch")
+
     with st.sidebar:
-        st.caption("SCÉNARIO ACTIF")
-        st.markdown(f"**{scenario['nom']}**  \n:gray[{scenario['origine']}]")
+        with st.container(key="scenario_navigation"):
+            st.markdown('<div class="psy-nav-label">Tableau de bord</div>', unsafe_allow_html=True)
+            nav_link("scenarios", "Scénarios", ":material/tune:")
+            st.markdown('<div class="psy-nav-arrow">↓ Scénario actif</div>', unsafe_allow_html=True)
+            st.markdown(f"**{scenario['nom']}**")
+            st.markdown('<div class="psy-nav-arrow">↓ Alimente les deux pages</div>', unsafe_allow_html=True)
+            with st.container(key="nav_results", gap="small"):
+                nav_link("projections", "Projections", ":material/map:")
+                nav_link("studies", "Études", ":material/analytics:")
+            st.divider()
+            nav_link("tutorial", "Tutoriel", ":material/school:")
+        st.caption("PARAMÈTRES DU SCÉNARIO ACTIF")
+        st.caption(f"Origine : {scenario['origine']}")
         st.caption("  \n".join(scenario_short_lines(scenario)))
+
+
+def render_scenario_source(scenario, context, labels, scenarios_page, destination, extra=None):
+    """Bandeau commun, fond natif et accent rouge de la charte existante."""
+    description = {
+        "Projections": "Les résultats ci-dessous sont calculés à partir de ce scénario appliqué.",
+        "Études": "Comparaison de ce scénario avec son équivalent sans politiques publiques, à hypothèses structurelles identiques.",
+    }[destination]
+    with st.container(border=True, key="scenario_source"):
+        info, actions = st.columns([3.5, 1.5], vertical_alignment="center")
+        with info:
+            st.markdown(f'<div class="psy-source-path">Scénarios → {destination}</div>', unsafe_allow_html=True)
+            st.markdown(f"**Scénario actif : {scenario['nom']}**")
+            st.caption(description)
+        with actions:
+            with st.popover("Paramètres du scénario", icon=":material/info:", width="stretch"):
+                st.markdown(f"**{scenario['nom']}** · :gray[{scenario['origine']}]")
+                st.markdown("  \n".join(scenario_highlights(scenario, context, labels)))
+                if extra:
+                    st.caption(extra)
+            st.page_link(scenarios_page, label="Changer de scénario", icon=":material/tune:")
 
 
 def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
@@ -2756,6 +2814,11 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
              "l'offre de psychiatres, les besoins de soins et leur rapprochement.")
     st.caption(f"Scénario actuellement appliqué : {st.session_state.scenario_active['nom']}. "
                "La consultation de ce guide conserve vos réglages.")
+    with st.container(border=True):
+        st.markdown("**Un scénario, deux pages de résultats**")
+        st.markdown("Scénarios → **Projections** : consulter les résultats du scénario appliqué.  \n"
+                    "Scénarios → **Études** : mesurer l'effet de ses politiques publiques.")
+        st.caption("Les deux pages utilisent le même scénario actif. Il n'est pas nécessaire de passer par Projections pour ouvrir Études. Les modifications du brouillon ne sont prises en compte qu'après avoir cliqué sur Appliquer.")
     scenarios_link, projections_link, studies_link = st.columns(3)
     scenarios_link.page_link(scenarios_page, label="Ouvrir les scénarios", icon=":material/tune:")
     projections_link.page_link(projections_page, label="Ouvrir les projections", icon=":material/map:")
@@ -2767,10 +2830,10 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
         st.subheader("Votre premier parcours")
         st.markdown("""
 1. Dans le **Tableau de bord** à gauche, ouvrez **Scénarios**. Pour commencer, choisissez **Base** puis **Appliquer**.
-2. Vous arrivez dans **Projections**. Le nom du **SCÉNARIO ACTIF**, dans la barre de gauche, confirme les paramètres utilisés.
+2. Vous arrivez dans **Projections**. Le bandeau **Scénario actif** et la barre de gauche indiquent le scénario appliqué. Les flèches de navigation montrent que **Projections** et **Études** sont deux branches de ce scénario.
 3. Dans **Carte et indicateurs**, les commandes sont **sous la carte** : faites défiler la page pour choisir le thème, l'indicateur, la projection DREES et l'année.
 4. Explorez ensuite les autres onglets pour comprendre les évolutions et les hypothèses. **Changer de scénario** vous ramène aux réglages.
-5. Ouvrez **Études** dans la barre latérale pour comparer automatiquement le scénario actif avec son équivalent sans politiques publiques.
+5. Ouvrez **Études** dans la barre latérale pour comparer automatiquement le scénario actif avec son équivalent sans politiques publiques. Vous pouvez aussi y accéder directement depuis **Scénarios** ; les deux pages de résultats n'imposent aucun ordre de consultation.
 """
         )
         a, b, c = st.columns(3)
@@ -2938,8 +3001,10 @@ def render_scenarios_page(app, projections_page):
     registry, context, choices, labels = app["registry"], app["context"], app["choices"], app["labels"]
     predefined, active = app["predefined"], st.session_state.scenario_active
     st.title("Scénarios")
-    st.write("Choisissez les paramètres structurels et les politiques publiques utilisés pour les projections. "
-             "Un scénario appliqué est recalculé pour votre session, puis affiché dans Projections.")
+    st.write("Définissez le scénario qui alimente les deux pages de résultats : Projections et Études. "
+             "Les modifications de votre brouillon ne sont utilisées qu'après avoir cliqué sur Appliquer.")
+    st.caption("Scénarios → Projections : résultats du scénario actif.  \n"
+               "Scénarios → Études : effet de ses politiques publiques, à hypothèses identiques.")
     if "scenario_error" in st.session_state:
         st.error(st.session_state.pop("scenario_error"))
     with st.container(border=True):
@@ -3717,8 +3782,7 @@ def render_studies_page(app, scenarios_page):
     """Page indépendante : mêmes données et calculs que Projections, sans rendu de carte."""
     st.title("Études")
     scenario = complete_matching(st.session_state.scenario_active, app["match_defaults"])
-    st.caption(f"Scénario actif : {scenario['nom']}")
-    st.page_link(scenarios_page, label="Changer de scénario", icon=":material/tune:")
+    render_scenario_source(scenario, app["context"], app["labels"], scenarios_page, "Études")
     reference, context = app["reference"], app["context"]
     proposed = scenario["offre"]
     excluded = proposed["perimetre"]["exclure_pedopsychiatres"]
@@ -3755,9 +3819,7 @@ def render_projections_page(app, scenarios_page):
     signature, names, labels = app["signature"], app["names"], app["labels"]
     scenario = complete_matching(st.session_state.scenario_active, app["match_defaults"])
     proposed = scenario["offre"]
-    # En-tête sur une ligne : titre, scénario actif (détail au clic), lien vers Scénarios.
-    title, detail, change = st.columns([3.3, 1.6, 1.25], vertical_alignment="center")
-    title.markdown("### Psychiatres : offre, besoins et effectifs cibles")
+    st.title("Projections")
     try:
         with st.spinner(f"Calcul du scénario « {scenario['nom']} »…"):
             df, metadata, recalculated = ensure_projections(signature, proposed, reference, metadata, context)
@@ -3781,12 +3843,8 @@ def render_projections_page(app, scenarios_page):
             frame[["effectif", "salaries", "liberaux"]] = frame[["effectif", "salaries", "liberaux"]].mul(factors, axis=0)
     mode_text = (f"croissance nationale DREES raccordée aux effectifs RPPS de {anchor} (psychiatrie absente des projections régionales)"
                  if metadata["mode_projection"] == "national" else "projections régionales détaillées de psychiatrie")
-    with detail.popover(f"Scénario : {scenario['nom']}", icon=":material/info:", width="stretch",
-                        help="Paramètres du scénario actif"):
-        st.markdown(f"**{scenario['nom']}** · :gray[{scenario['origine']}]")
-        st.markdown("  \n".join(scenario_highlights(scenario, context, labels)))
-        st.caption(f"Observé : {df.annee.min()}–{anchor}. Projeté : {anchor + 1}–{df.annee.max()}. Référence : {mode_text}.")
-    change.page_link(scenarios_page, label="Changer de scénario", icon=":material/tune:")
+    render_scenario_source(scenario, context, labels, scenarios_page, "Projections",
+                           extra=f"Observé : {df.annee.min()}–{anchor}. Projeté : {anchor + 1}–{df.annee.max()}. Référence : {mode_text}.")
     demand, demand_error = app["demand"], app["demand_error"]
     excluded = proposed["perimetre"]["exclure_pedopsychiatres"]
     if excluded or scenario.get("politiques"):
@@ -3996,8 +4054,8 @@ def main():
     pages["scenarios"] = st.Page(scenarios, title="Scénarios", icon=":material/tune:", url_path="scenarios")
     pages["studies"] = st.Page(studies, title="Études", icon=":material/analytics:", url_path="etudes")
     pages["tutorial"] = st.Page(tutorial, title="Tutoriel", icon=":material/school:", url_path="tutoriel")
-    navigation = st.navigation({"Tableau de bord": [pages["projections"], pages["scenarios"], pages["studies"], pages["tutorial"]]})
-    render_sidebar_summary(st.session_state.scenario_active)
+    navigation = st.navigation([pages["scenarios"], pages["projections"], pages["studies"], pages["tutorial"]], position="hidden")
+    render_sidebar_navigation(pages, navigation, st.session_state.scenario_active)
     navigation.run()
 
 
