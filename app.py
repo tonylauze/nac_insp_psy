@@ -16,12 +16,13 @@ Ils restent dans st.session_state, sans aucun fichier de résultats ou paramètr
 Chaque utilisateur dispose de ses propres paramètres et projections. Changer
 seulement un filtre d'affichage ne relance pas la simulation.
 
-Interface : trois pages réunies dans le « Tableau de bord » de la barre latérale.
+Interface : quatre pages réunies dans le « Tableau de bord » de la barre latérale.
   - Scénarios : choisir un scénario prédéfini, en créer un, l'exporter ou l'importer
     (CSV, une ligne par paramètre). Les paramètres ne s'appliquent qu'au clic sur
     « Appliquer » et reviennent au scénario Base dans une nouvelle session.
   - Projections : carte et sélecteurs (thème, indicateur, projection DREES, année),
-    puis les onglets de diagnostic du scénario actif, dont Études (avant/après politiques).
+    puis les onglets de diagnostic du scénario actif.
+  - Études : comparaison territoriale du scénario actif avec et sans politiques publiques.
   - Tutoriel : prise en main, scénarios et lecture des résultats.
 
 Si les projections régionales de psychiatrie manquent, repli AUTOMATIQUE :
@@ -2645,7 +2646,7 @@ def render_match_tab(matching, error, scenario, year, names):
             st.markdown(f"[{label}]({url})")
 
 
-# ---------- Interface : navigation, Scénarios, Projections et Tutoriel ----------
+# ---------- Interface : navigation, Scénarios, Projections, Études et Tutoriel ----------
 FAMILY_SUPPLY, FAMILY_DEMAND, FAMILY_MATCH = "Offre", "Demande", "Offre / demande"
 DEMAND_MEASURES = {"count": "personnes avec besoin potentiel", "rate": "pour 1 000 habitants"}
 SIDEBAR_WIDTH = 220  # Pixels.
@@ -2745,7 +2746,7 @@ def render_sidebar_summary(scenario):
         st.caption("  \n".join(scenario_short_lines(scenario)))
 
 
-def render_tutorial_page(app, projections_page, scenarios_page):
+def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
     """Guide de lecture sans modification du scénario actif ou de son brouillon."""
     anchor = app["context"]["anchor"]
     formation = app["predefined"]["Hausse des places de formation"]["offre"]["formation"]
@@ -2755,11 +2756,12 @@ def render_tutorial_page(app, projections_page, scenarios_page):
              "l'offre de psychiatres, les besoins de soins et leur rapprochement.")
     st.caption(f"Scénario actuellement appliqué : {st.session_state.scenario_active['nom']}. "
                "La consultation de ce guide conserve vos réglages.")
-    scenarios_link, projections_link = st.columns(2)
+    scenarios_link, projections_link, studies_link = st.columns(3)
     scenarios_link.page_link(scenarios_page, label="Ouvrir les scénarios", icon=":material/tune:")
     projections_link.page_link(projections_page, label="Ouvrir les projections", icon=":material/map:")
-    start, scenarios, results, practice = st.tabs(
-        ["Prise en main", "Comprendre les scénarios", "Lire les onglets", "Exemple pas à pas"])
+    studies_link.page_link(studies_page, label="Ouvrir les études", icon=":material/analytics:")
+    start, scenarios, results, studies, practice = st.tabs(
+        ["Prise en main", "Comprendre les scénarios", "Lire les projections", "Évaluer les politiques", "Exemple pas à pas"])
 
     with start:
         st.subheader("Votre premier parcours")
@@ -2768,6 +2770,7 @@ def render_tutorial_page(app, projections_page, scenarios_page):
 2. Vous arrivez dans **Projections**. Le nom du **SCÉNARIO ACTIF**, dans la barre de gauche, confirme les paramètres utilisés.
 3. Dans **Carte et indicateurs**, les commandes sont **sous la carte** : faites défiler la page pour choisir le thème, l'indicateur, la projection DREES et l'année.
 4. Explorez ensuite les autres onglets pour comprendre les évolutions et les hypothèses. **Changer de scénario** vous ramène aux réglages.
+5. Ouvrez **Études** dans la barre latérale pour comparer automatiquement le scénario actif avec son équivalent sans politiques publiques.
 """
         )
         a, b, c = st.columns(3)
@@ -2857,7 +2860,7 @@ def render_tutorial_page(app, projections_page, scenarios_page):
                        "Exportez vos réglages avant de fermer ou de redémarrer l'application.")
 
     with results:
-        st.subheader("Les huit onglets de Projections")
+        st.subheader("Les sept onglets de Projections")
         st.write("Le nom du scénario actif et le bouton d'information en haut de Projections permettent "
                  "de vérifier les hypothèses utilisées à tout moment.")
         guides = (
@@ -2879,9 +2882,6 @@ def render_tutorial_page(app, projections_page, scenarios_page):
             ("Offre / demande",
              "Comparez les actes disponibles, les actes nécessaires, l'effectif cible et les manques départementaux. Sélectionnez les départements et la courbe à afficher ; exportez le rapprochement annuel si besoin.",
              "La cible dépend notamment de la couverture, des actes par personne et de l'activité mobilisable. La fourchette est une sensibilité à l'activité, pas un intervalle de confiance. Les surplus d'un département ne compensent pas automatiquement les manques d'un autre."),
-            ("Études",
-             "Choisissez une année : chaque point représente un département, avec le solde sans politiques en abscisse et le gain de solde en ordonnée. Survolez le point pour comparer les effectifs et les cibles avant/après.",
-             "Toutes les interventions de formation, de diplômés à l’étranger et de prévention sont comparées conjointement. Les hypothèses structurelles et de rapprochement sont inchangées. Le solde signé vaut effectif moins cible centrale. Le gain est le solde après moins le solde avant ; un gain positif indique une amélioration. La droite oblique indique la cible atteinte. Les statistiques distinguent les effectifs supplémentaires des gains liés à la baisse de la cible, et comptent les sorties du déficit."),
             ("Calibration et hypothèses",
              "Retrouvez la méthode, les sources, la calibration des places et les conventions du modèle pour expliquer un résultat.",
              "Le tableau de formation décrit l'effet de +1 % pour la première cohorte. Les cohortes suivantes s'accumulent. Les résultats sont des scénarios exploratoires dont les hypothèses doivent accompagner toute présentation."),
@@ -2890,6 +2890,23 @@ def render_tutorial_page(app, projections_page, scenarios_page):
             with st.expander(title, expanded=title == "Carte et indicateurs"):
                 st.write(action)
                 st.caption(interpretation)
+
+    with studies:
+        st.subheader("Comparer avec et sans politiques publiques")
+        st.markdown("""
+1. Configurez les politiques publiques de votre choix dans **Scénarios**, puis cliquez sur **Appliquer**.
+2. Ouvrez la page **Études** dans la barre latérale. Choisissez la projection DREES et l'année étudiée (2050 par défaut).
+3. Lisez les trois statistiques nationales : psychiatres supplémentaires dans les départements initialement sous-dotés, psychiatres supplémentaires dans les autres départements et nombre de départements sortant du déficit.
+4. Recherchez les départements par leur nom ou leur code dans le filtre multisélection. Chaque département sélectionné apparaît sous forme de tag ; retirez tous les tags pour afficher tous les départements comparables. Le filtre ne change pas les statistiques nationales.
+5. Sur le graphique, chaque ligne correspond à un département, classé du plus déficitaire au plus excédentaire avant politiques. Le cercle creux représente le solde sans politiques et le cercle plein le solde avec politiques. À gauche de zéro, le solde est négatif (rouge) ; à droite, il est positif (vert). La ligne verticale à zéro représente la cible centrale ; un segment qui la franchit de gauche à droite indique une sortie du déficit. Survolez les points pour lire les valeurs précises. Les axes sont linéaires, en nombre de psychiatres, et le graphique s'adapte aux départements affichés.
+""")
+        st.info("Avant et après désignent deux simulations de la même année, pas deux dates différentes. "
+                "La comparaison neutralise uniquement les hausses de places, les hausses de diplômés à l'étranger et les politiques nationales de demande. "
+                "Les hypothèses DREES, Insee, de prévalence, de mobilité, d'internat, de périmètre et de rapprochement restent identiques.")
+        st.caption("Les effectifs supplémentaires mesurent la variation simulée du nombre de praticiens. "
+                   "Le gain de solde inclut aussi la réduction de la cible due notamment à la prévention. "
+                   "Les résultats sont des effets simulés, pas des estimations causales empiriques. "
+                   "Les départements dont la cible n'est pas calculable sont signalés et exclus des comparaisons.")
 
     with practice:
         st.subheader("Comparer Base et une hausse des places")
@@ -2906,7 +2923,8 @@ def render_tutorial_page(app, projections_page, scenarios_page):
             f"5. Vérifiez une année avant **{first_arrival}** : l'ouverture de places n'y a pas encore d'effet. "
             "Observez ensuite la montée des effets après les premières installations.\n"
             "6. Dans **Offre / demande**, examinez l'évolution de la cible et du manque en conservant "
-            "les mêmes hypothèses de demande et d'activité. Exportez les scénarios et les résultats utiles pour votre comparaison."
+            "les mêmes hypothèses de demande et d'activité. Exportez les scénarios et les résultats utiles pour votre comparaison.\n"
+            "7. Ouvrez **Études** : la comparaison avec et sans la hausse de places est calculée automatiquement, à hypothèses identiques."
         )
         st.info("Pour attribuer une différence à un levier, gardez les autres réglages identiques. "
                 "Changer simultanément la projection DREES, la population Insee et une politique rend leurs effets difficiles à distinguer.")
@@ -3541,69 +3559,74 @@ def policy_summary(rows):
 
 
 def policy_comparison_figure(rows, names, year):
-    """Un point par département : (solde initial, gain de solde), en unités brutes."""
+    """Graphique horizontal avant/après, trié par solde initial, sans troncature."""
     rows = rows[np.isfinite(rows.solde_psychiatres_avant) &
                 np.isfinite(rows.solde_psychiatres_apres)].copy()
     if rows.empty:
         raise ValueError("Aucun solde avant/après calculable pour cette année.")
-    x = rows.solde_psychiatres_avant.to_numpy(dtype=float)
+    rows = rows.sort_values(["solde_psychiatres_avant", "dep"], kind="stable")
+    before = rows.solde_psychiatres_avant.to_numpy(dtype=float)
     after = rows.solde_psychiatres_apres.to_numpy(dtype=float)
-    y = after - x
-    tol = 1e-8
-    initial_deficit, final_deficit = x < -tol, after < -tol
-    # Échelles linéaires indépendantes : ne pas écraser l'amplitude des gains
-    # avec une contrainte d'aspect identique. Tous les départements restent visibles.
-    def bounds(values):
-        low, high = min(0.0, float(values.min())), max(0.0, float(values.max()))
-        margin = max(1.0, .055 * (high - low))
-        return low - margin, high + margin
-    xmin, xmax = bounds(x)
-    ymin, ymax = bounds(y)
+    labels = [f"{dep} · {names.get(dep, dep)}" for dep in rows.dep]
+    lo, hi = min(0., before.min(), after.min()), max(0., before.max(), after.max())
+    pad = max(1., .07 * (hi - lo))
+    lo, hi = lo - pad, hi + pad
     fig = go.Figure()
-    fig.add_vrect(x0=xmin, x1=0, fillcolor="#fbecef", opacity=.42, line_width=0, layer="below")
-    fig.add_vrect(x0=0, x1=xmax, fillcolor="#e8f4eb", opacity=.42, line_width=0, layer="below")
-    fig.add_hline(y=0, line_color="#64748b", line_width=1.2)
-    fig.add_vline(x=0, line_color="#64748b", line_width=1.2)
-    # Solde après = solde initial + gain. La frontière y = -x est tracée
-    # uniquement dans le domaine visible, pour ne pas élargir les axes.
-    left, right = max(xmin, -ymax), min(xmax, -ymin)
-    if left < right:
-        fig.add_trace(go.Scatter(x=[left, right], y=[-left, -right], mode="lines",
-            line=dict(color="#64748b", dash="dash", width=1.5),
-            name="Cible après : gain = −solde initial", hoverinfo="skip"))
-    data = np.array([[f"{dep} · {names.get(dep, dep)}", a, b, delta, n0, t0, n1, t1, d0, d1,
-                     n1 - n0, t0 - t1]
-            for dep, a, b, delta, n0, t0, n1, t1, d0, d1 in zip(
-                rows.dep, x, after, y, rows.effectif_avant,
-                rows.psychiatres_cibles_avant, rows.effectif_apres, rows.psychiatres_cibles_apres,
-                rows.persons_with_need_avant, rows.persons_with_need_apres)], dtype=object)
-    hover = ("<b>%{customdata[0]}</b><br>Solde avant : %{customdata[1]:+.2f} psychiatres"
-             "<br>Solde après : %{customdata[2]:+.2f} psychiatres"
-             "<br>Gain de solde : %{customdata[3]:+.2f} psychiatres"
-             "<br>Effectif avant / après : %{customdata[4]:.2f} / %{customdata[6]:.2f}"
-             "<br>Cible avant / après : %{customdata[5]:.2f} / %{customdata[7]:.2f}"
-             "<br>Psychiatres supplémentaires : %{customdata[10]:+.2f}"
-             "<br>Réduction de la cible : %{customdata[11]:+.2f}"
-             "<br>Besoin avant / après : %{customdata[8]:.1f} / %{customdata[9]:.1f}")
-    groups = ((initial_deficit & final_deficit, "Déficit persistant", "#b83c4c", "circle"),
-              (initial_deficit & ~final_deficit, "Cible atteinte grâce aux politiques", "#c18a19", "diamond"),
-              (~initial_deficit & ~final_deficit, "Déjà à la cible ou au-dessus", "#22834e", "circle"),
-              (~initial_deficit & final_deficit, "Basculement en déficit", "#8055a0", "x"))
-    for mask, label, color, symbol in groups:
-        if mask.any():
-            fig.add_trace(go.Scatter(x=x[mask], y=y[mask], mode="markers", name=label,
-                customdata=data[mask], marker=dict(symbol=symbol, size=8, color=color, opacity=.82,
-                line=dict(color="white", width=.6)), hovertemplate=hover + "<extra>%{fullData.name}</extra>"))
-    fig.update_layout(title=f"Gain de solde selon la situation initiale — {year}", height=650,
-        xaxis=dict(title="Solde sans politiques (psychiatres)", range=[xmin, xmax], zeroline=False),
-        yaxis=dict(title="Gain de solde : après − avant (équiv. psychiatres)", range=[ymin, ymax], zeroline=False),
-        dragmode="zoom", hovermode="closest", legend=dict(orientation="h", y=-0.18, x=0),
-        margin=dict(l=80, r=30, t=55, b=115), separators=", ")
+    fig.add_vrect(x0=lo, x1=0, fillcolor="#fbecef", opacity=.45, line_width=0, layer="below")
+    fig.add_vrect(x0=0, x1=hi, fillcolor="#e8f4eb", opacity=.45, line_width=0, layer="below")
+    fig.add_vline(x=0, line_color="#64748b", line_width=1.5, line_dash="dash")
+    # Un seul tracé de segments, sans liaison entre départements.
+    seg_x, seg_y = [], []
+    for label, a, b in zip(labels, before, after):
+        seg_x.extend([a, b, None]); seg_y.extend([label, label, None])
+    fig.add_trace(go.Scatter(x=seg_x, y=seg_y, mode="lines", line=dict(color="#929ba4", width=2),
+                            showlegend=False, hoverinfo="skip"))
+    data = np.column_stack([before, after, after-before, rows.effectif_avant, rows.effectif_apres,
+                            rows.psychiatres_cibles_avant, rows.psychiatres_cibles_apres,
+                            rows.persons_with_need_avant, rows.persons_with_need_apres,
+                            rows.effectif_apres-rows.effectif_avant,
+                            rows.psychiatres_cibles_avant-rows.psychiatres_cibles_apres])
+    hover = ("<b>%{y}</b><br>Solde sans politiques : %{customdata[0]:+.2f}"
+             "<br>Solde avec politiques : %{customdata[1]:+.2f}"
+             "<br>Gain de solde : %{customdata[2]:+.2f} psychiatres"
+             "<br>Effectif avant / après : %{customdata[3]:.2f} / %{customdata[4]:.2f}"
+             "<br>Cible avant / après : %{customdata[5]:.2f} / %{customdata[6]:.2f}"
+             "<br>Besoin avant / après : %{customdata[7]:.1f} / %{customdata[8]:.1f}"
+             "<br>Psychiatres supplémentaires : %{customdata[9]:+.2f}"
+             "<br>Réduction de la cible : %{customdata[10]:+.2f}")
+    def colors(values):
+        return np.where(values < -1e-8, "#b83c4c", np.where(values > 1e-8, "#22834e", "#64748b")).tolist()
+    # Cercle creux plus grand : il reste visible lorsque les deux soldes coïncident.
+    for values, label, symbol, size in ((before, "Sans politiques (avant)", "circle-open", 12),
+                                        (after, "Avec politiques (après)", "circle", 8)):
+        fig.add_trace(go.Scatter(x=values, y=labels, mode="markers", name=label, showlegend=False,
+            customdata=data, marker=dict(symbol=symbol, size=size, color=colors(values), line=dict(width=2 if symbol == "circle-open" else 0)),
+            hovertemplate=hover + "<extra>" + label + "</extra>"))
+        # Légende indépendante du signe du premier département.
+        fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=label,
+            marker=dict(symbol=symbol, size=size, color="#64748b", line=dict(width=2 if symbol == "circle-open" else 0)), hoverinfo="skip"))
+    # Sur les sélections courtes, les valeurs restent visibles sans survol.
+    if len(rows) <= 12:
+        for label, a, b in zip(labels, before, after):
+            if abs(a-b) < .055*(hi-lo):
+                fig.add_annotation(x=max(a,b), y=label, text=f"{a:+.1f} → {b:+.1f}", showarrow=False,
+                                   xanchor="left", xshift=9, font=dict(size=10), yshift=11)
+            else:
+                for value in (a,b):
+                    fig.add_annotation(x=value,y=label,text=f"{value:+.1f}",showarrow=False,yshift=12,font=dict(size=10))
+        # Réserver de l'espace aux annotations latérales.
+        hi += .12*(hi-lo)
+    fig.update_layout(title=f"Solde de psychiatres avant et après les politiques — {year}",
+        height=max(370, 155+33*len(rows)),
+        xaxis=dict(title="Solde par rapport à la cible centrale (nombre de psychiatres)", range=[lo,hi], zeroline=False, type="linear", side="top"),
+        yaxis=dict(title=None, type="category", categoryorder="array", categoryarray=labels, autorange="reversed", automargin=True),
+        dragmode="zoom", hovermode="closest", legend=dict(orientation="h", y=-.015, x=0, yanchor="top"),
+        margin=dict(l=20,r=35,t=100,b=65), separators=", ")
     return fig
 
 
-def render_studies_tab(reference, context, matching_context, scenario, demand, matching,
-                       matching_error, population, activity, scenario_drees, names):
+def render_studies_content(reference, context, matching_context, scenario, demand, matching,
+                           matching_error, population, activity, names):
     st.subheader("Effet territorial des politiques publiques")
     st.write("Comparaison du scénario actif avec le même scénario sans ses politiques publiques : "
              "hausses de places de formation, hausse des installations de diplômés à l’étranger "
@@ -3621,6 +3644,13 @@ def render_studies_tab(reference, context, matching_context, scenario, demand, m
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
         st.error(f"Comparaison indisponible : {exc}")
         return
+    options = sorted(compared.scenario.unique())
+    if not options:
+        st.info("Aucune projection DREES comparable.")
+        return
+    if st.session_state.get("studies_drees") not in options:
+        st.session_state["studies_drees"] = st.session_state.get("map_drees") if st.session_state.get("map_drees") in options else options[0]
+    scenario_drees = st.selectbox("Projection DREES étudiée", options, key="studies_drees")
     selected = compared[compared.scenario == scenario_drees]
     years = sorted(selected.annee.unique())
     if not years:
@@ -3631,7 +3661,7 @@ def render_studies_tab(reference, context, matching_context, scenario, demand, m
     if st.session_state.get("studies_year") not in years:
         st.session_state["studies_year"] = int(default_year)
     year = st.select_slider("Année étudiée", options=[int(a) for a in years], key="studies_year")
-    st.caption(f"Projection DREES : {scenario_drees} (sélection sous la carte). "
+    st.caption(f"Projection DREES : {scenario_drees}. "
                f"Scénario avec politiques : {scenario['nom']}.")
     rows = selected[selected.annee == year]
     valid = np.isfinite(rows.solde_psychiatres_avant) & np.isfinite(rows.solde_psychiatres_apres)
@@ -3643,17 +3673,18 @@ def render_studies_tab(reference, context, matching_context, scenario, demand, m
         return
     summary = policy_summary(rows)
     under, other = summary["sous_dotes"], summary["autres"]
+    st.markdown("**Bilan national des politiques publiques**")
     cols = st.columns(3)
-    for col, group, label in ((cols[0], under, "Zones initialement sous-dotées"),
-                              (cols[1], other, "Zones initialement à la cible ou sur-dotées")):
+    for col, group, label in ((cols[0], under, "Psychiatres supplémentaires — zones initialement sous-dotées"),
+                              (cols[1], other, "Psychiatres supplémentaires — zones initialement à la cible ou sur-dotées")):
         with col:
             st.metric(label, format_quantity(group["ajout_effectif"], 1, signed=True),
                       help="Variation du nombre de psychiatres en exercice, sans compter la baisse de la cible due à la prévention.")
-            st.caption(f"{group['departements']} département(s) · psychiatres supplémentaires. "
+            st.caption(f"Dans {group['departements']} département(s). "
                        f"Gain de solde : {format_quantity(group['gain_solde'], 1, signed=True)} ; "
                        f"dont réduction de la cible : {format_quantity(group['reduction_cible'], 1, signed=True)}.")
     with cols[2]:
-        st.metric("Départements sortant du déficit", summary["basculements_positifs"],
+        st.metric("Départements atteignant la cible grâce aux politiques", summary["basculements_positifs"],
                   help="Solde initial négatif, puis solde nul ou positif après politiques. Comparaison à la cible centrale.")
         st.caption(f"Départements déficitaires : {summary['deficit_avant']} → {summary['deficit_apres']} "
                    f"sur {summary['n']} comparables. Entrées en déficit : {summary['basculements_negatifs']}.")
@@ -3661,16 +3692,62 @@ def render_studies_tab(reference, context, matching_context, scenario, demand, m
                "Le gain de solde additionne les psychiatres supplémentaires et la réduction de l'effectif cible ; "
                "la prévention peut donc améliorer le solde sans augmenter les effectifs.")
     if np.allclose(rows.loc[valid, "effet_politique"], 0, atol=1e-8, rtol=0):
-        st.info("Aucun effet sur les soldes à cette date : tous les points sont sur la ligne horizontale de gain nul. "
+        st.info("Aucun effet sur les soldes à cette date : les deux points de chaque département coïncident. "
                 "Vérifiez les politiques activées, leur calendrier et le besoin sélectionné.")
-    st.plotly_chart(policy_comparison_figure(rows, names, year), width="stretch", key="studies_policy_chart",
-                    config={"scrollZoom": True, "displayModeBar": True, "displaylogo": False})
-    st.caption("Un point = un département. À gauche : déficit initial ; à droite : excédent initial. "
-               "Plus le point est haut, plus le solde s'améliore. Gain nul sur l'horizontale y = 0 ; "
-               "la droite oblique en tirets correspond à un solde final nul (au-dessus : cible dépassée). "
-               "Rouge : déficit persistant ; orange : sortie du déficit ; vert : déjà à la cible ou au-dessus ; "
-               "violet : entrée en déficit. Survolez un point pour lire les valeurs exactes. "
-               "Zoom par sélection ou molette ; double-clic pour rétablir l'ensemble des départements.")
+    comparable = rows.loc[valid].copy()
+    options = sorted(comparable.dep.unique(), key=lambda d: (names.get(d, d).casefold(), d))
+    # Écarter les anciennes sélections devenues indisponibles avant création du widget.
+    if "studies_departments" in st.session_state:
+        st.session_state["studies_departments"] = [d for d in st.session_state["studies_departments"] if d in options]
+    departments = st.multiselect("Départements à afficher", options, key="studies_departments",
+        format_func=lambda d: f"{names.get(d, d)} ({d})", placeholder="Tous les départements — rechercher par nom ou code",
+        help="Ajoutez des départements sous forme de tags. Aucun tag = tous les départements comparables.")
+    shown = comparable[comparable.dep.isin(departments)] if departments else comparable
+    st.caption(f"{len(shown)} département(s) affiché(s) sur {len(comparable)} comparables. "
+               "Les statistiques ci-dessus restent nationales, quel que soit le filtre.")
+    st.caption("Cercle creux : sans politiques ; cercle plein : avec politiques. Rouge : déficit ; vert : surplus ; "
+               "gris : à la cible. La ligne verticale en zéro représente la cible centrale. "
+               "Le passage de gauche à droite de cette ligne signale une sortie du déficit. "
+               "Survolez les points pour lire les valeurs exactes. Les départements sont triés selon leur solde initial.")
+    st.plotly_chart(policy_comparison_figure(shown, names, year), width="stretch", key="studies_policy_chart",
+                    config={"scrollZoom": False, "displayModeBar": True, "displaylogo": False})
+
+
+def render_studies_page(app, scenarios_page):
+    """Page indépendante : mêmes données et calculs que Projections, sans rendu de carte."""
+    st.title("Études")
+    scenario = complete_matching(st.session_state.scenario_active, app["match_defaults"])
+    st.caption(f"Scénario actif : {scenario['nom']}")
+    st.page_link(scenarios_page, label="Changer de scénario", icon=":material/tune:")
+    reference, context = app["reference"], app["context"]
+    proposed = scenario["offre"]
+    excluded = proposed["perimetre"]["exclure_pedopsychiatres"]
+    try:
+        with st.spinner("Calcul du scénario actif et du rapprochement…"):
+            ensure_projections(app["signature"], proposed, reference, app["metadata"], context)
+            demand = app["demand"]
+            if excluded or scenario.get("politiques"):
+                demand = demand_outcomes(scenario.get("politiques", []), excluded)
+            if demand is None:
+                st.info(app["demand_error"] or "Données de demande indisponibles.")
+                return
+            matching_context = context
+            if excluded:
+                matching_context = deepcopy(context)
+                for name in ("history", "baseline"):
+                    frame = matching_context[name]
+                    factors = scope_factors(frame.annee, matching_context, True)
+                    frame[["effectif", "salaries", "liberaux"]] = frame[["effectif", "salaries", "liberaux"]].mul(factors, axis=0)
+            population, activity = optional_match_inputs()
+            matching = ensure_matching(st.session_state.psy_projection, demand, population,
+                                       scenario["rapprochement"], matching_context, activity)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError) as exc:
+        st.error(f"Étude indisponible : {exc}")
+        return
+    for message in policy_warnings(scenario.get("politiques", []), excluded):
+        st.warning(message)
+    render_studies_content(reference, context, matching_context, scenario, demand, matching,
+                           None, population, activity, app["names"])
 
 
 def render_projections_page(app, scenarios_page):
@@ -3736,9 +3813,9 @@ def render_projections_page(app, scenarios_page):
             matching_error = "Les dossiers demand_projection/ et dataDemand/ doivent être présents pour calculer la demande."
     except (OSError, ValueError, KeyError, TypeError) as exc:
         matching_error = str(exc)
-    tab_map, tab_trends, tab_status, tab_internat, tab_demand, tab_match, tab_studies, tab_method = st.tabs(
+    tab_map, tab_trends, tab_status, tab_internat, tab_demand, tab_match, tab_method = st.tabs(
         ["Carte et indicateurs", "Dynamiques départementales", "Statuts d’exercice", "Internat national",
-         "Demande de soins", "Offre / demande", "Études", "Calibration et hypothèses"])
+         "Demande de soins", "Offre / demande", "Calibration et hypothèses"])
     with tab_map:
         scenario_drees, year = render_map_tab(app, df, demand, demand_error, matching, matching_error, scenario)
     shown_choice = f"Projection DREES : {scenario_drees} · année {year}, réglables sous la carte."
@@ -3836,9 +3913,6 @@ def render_projections_page(app, scenarios_page):
     with tab_match:
         st.caption(shown_choice)
         render_match_tab(matching, matching_error, scenario_drees, year, names)
-    with tab_studies:
-        render_studies_tab(reference, app["context"], context, scenario, demand, matching,
-                           matching_error, population, activity, scenario_drees, names)
     with tab_method:
         st.caption(shown_choice)
         first = proposed["formation"]["rentree"] + proposed["formation"]["delai"]
@@ -3912,13 +3986,17 @@ def main():
     def scenarios():
         render_scenarios_page(app, pages["projections"])
 
+    def studies():
+        render_studies_page(app, pages["scenarios"])
+
     def tutorial():
-        render_tutorial_page(app, pages["projections"], pages["scenarios"])
+        render_tutorial_page(app, pages["projections"], pages["scenarios"], pages["studies"])
 
     pages["projections"] = st.Page(projections, title="Projections", icon=":material/map:", url_path="projections", default=True)
     pages["scenarios"] = st.Page(scenarios, title="Scénarios", icon=":material/tune:", url_path="scenarios")
+    pages["studies"] = st.Page(studies, title="Études", icon=":material/analytics:", url_path="etudes")
     pages["tutorial"] = st.Page(tutorial, title="Tutoriel", icon=":material/school:", url_path="tutoriel")
-    navigation = st.navigation({"Tableau de bord": [pages["projections"], pages["scenarios"], pages["tutorial"]]})
+    navigation = st.navigation({"Tableau de bord": [pages["projections"], pages["scenarios"], pages["studies"], pages["tutorial"]]})
     render_sidebar_summary(st.session_state.scenario_active)
     navigation.run()
 
