@@ -36,6 +36,8 @@ Les résultats portent sur les effectifs de psychiatres et leur répartition par
 statut. La part salariée publique est en %. Les nombres fractionnaires restent
 des effectifs attendus. Les taux nationaux de postes non pourvus sont intégrés
 au code avec leurs sources ; aucun fichier supplémentaire n’est requis.
+La tendance des diplômés à l’étranger calibre uniquement le supplément simulé :
+aucune correction automatique de la référence DREES à 0 % de hausse.
 
 Extension : ajouter une fonction et une entrée à modulation_registry, dans ce fichier.
 Les formules utilisées sont décrites dans l'onglet Calibration et hypothèses.
@@ -806,7 +808,7 @@ def accumulate_arrivals(reference, cohorts, routing):
 
 
 def foreign_reference_flows(panel, anchor):
-    """Variation nette du stock étranger projeté, sans hypothèse de retraite."""
+    """Variation nette positive de référence, utilisée seulement pour calibrer la hausse simulée."""
     foreign = panel[(panel.origine == "99") & (panel.destination != "99")]
     totals = foreign.groupby("annee", as_index=False).effectif.sum().sort_values("annee")
     totals["ecart_flux"] = totals.effectif.diff().fillna(0.0)
@@ -839,13 +841,15 @@ def prepare_arrivals(reference, parameters, context):
     foreign = foreign.merge(pd.DataFrame({"scenario": sorted(reference.scenario.unique())}), how="cross")
     foreign["flux_hausse"] = np.where(foreign.annee >= parameters["immigration"]["debut"],
         foreign.flux_reference * parameters["immigration"]["hausse"] / 100.0, 0.0)
-    foreign["flux_ajoute"] = foreign.ecart_flux + foreign.flux_hausse
+    # La DREES constitue le scénario de référence, y compris à 0 % de hausse.
+    # La tendance historique sert uniquement à calibrer le supplément : pas de
+    # bascule conditionnelle qui réintroduirait toute la tendance dès +1 %.
+    foreign["flux_ajoute"] = foreign.flux_hausse
     routing = annual_routing(foreign_france_distribution(panel), context["baseline"])
     return {"training_cohorts": training, "foreign_cohorts": foreign,
             "training_arrivals": accumulate_arrivals(reference, training, context["routing"]),
             "foreign_routing": routing, "foreign_intervention_routing": routing,
-            "foreign_trend_arrivals": accumulate_arrivals(reference, foreign.assign(flux_ajoute=foreign.ecart_flux), routing),
-            "foreign_arrivals": accumulate_arrivals(reference, foreign.assign(flux_ajoute=foreign.flux_hausse), routing)}
+            "foreign_arrivals": accumulate_arrivals(reference, foreign, routing)}
 
 
 def count_reference(frame, baseline, count_column="effectif"):
@@ -920,13 +924,6 @@ def training_additions(projected, parameters, context):
 def immigration_additions(projected, parameters, context):
     """Hausse des arrivées de diplômés à l'étranger, sans délai de formation."""
     return add_arrival_stock(projected, context["foreign_arrivals"])
-
-
-def foreign_trend_adjustment(projected, parameters, context):
-    """Écart cumulé au flux étranger de b, actif même à 0 % de hausse."""
-    result = add_arrival_stock(projected, context["foreign_trend_arrivals"])
-    result["effectif"] = result.effectif.clip(lower=0.0)
-    return result
 
 
 def add_arrival_stock(projected, arrivals):
@@ -1006,9 +1003,8 @@ def modulation_registry(context):
                             max(v[0] for v in VACANCY_OBSERVATIONS) - 4, 1,
                             help="Régression linéaire des taux, avec au moins cinq années, puis raccord au dernier taux observé. Les taux restent entre 0 et 100 %. Une tendance à l'amélioration ne crée pas de hausse supplémentaire : le coefficient est plafonné à 1.")),
                    internat_correction),
-        Modulation("etranger_tendance", "Tendance nationale des arrivées étrangères", "", (), foreign_trend_adjustment),
         Modulation("immigration", "Diplômés à l'étranger — code 99",
-                   "La tendance du stock national reste active à 0 %. Le curseur majore son accroissement net positif annuel, réparti avec la correspondance observée. Ce flux net ne mesure pas les entrées brutes. Le code 99 désigne le lieu du diplôme.",
+                   "La projection DREES n’est pas corrigée par la tendance étrangère à 0 %. Le curseur ajoute uniquement le pourcentage choisi de l’accroissement net positif annuel estimé, réparti avec la correspondance observée. Ce flux net ne mesure pas les entrées brutes. Le code 99 désigne le lieu du diplôme.",
                    (Control("hausse", "Majoration de l'accroissement net des diplômés à l'étranger (%)", "slider", 0, 0, 100, 1),
                     Control("debut", "Première année de hausse des arrivées étrangères", "number", context["anchor"] + 1,
                             context["anchor"] + 1, int(context["stocks"].annee.max()), 1)), immigration_additions),
@@ -1089,13 +1085,10 @@ def apply_modulations(reference, parameters, context, return_contributions=False
     result[["effectif", "salaries", "liberaux"]] = result[["effectif", "salaries", "liberaux"]].mul(factors, axis=0)
     contributions = contributions.mul(factors, axis=0)
     if return_details:
-        keys = pd.MultiIndex.from_frame(projected[["dep", "annee", "scenario"]])
-        requested = run_context["foreign_trend_arrivals"].set_index(["dep", "annee", "scenario"]).cumul.reindex(keys).to_numpy() * factors[projected.index]
-        limited = int((~np.isclose(contributions.loc[projected.index, "etranger_tendance"], requested, atol=1e-8, rtol=1e-10)).sum())
         return result, contributions, {"national_flows": flows, "vacancy_curve": curve,
             "vacancy_calibration": calibration, "mobility_panel": mobility_panel,
             "routing": run_context["routing"], "intervention_routing": run_context["intervention_routing"],
-            "foreign_trend_limited_rows": limited, **arrival_details}
+            **arrival_details}
     return (result, contributions) if return_contributions else result
 
 
@@ -1401,13 +1394,13 @@ def predefined_scenarios(registry, context, match_values):
 
     scenarios = (
         variant("Base", "Réglages par défaut du modèle : dynamiques départementales et correction de "
-                "l'internat actives, aucune hausse de places ni d'arrivées étrangères au-delà de la tendance."),
+                "l'internat actives, aucune hausse de places ni supplément de diplômés à l'étranger par rapport à la référence DREES."),
         variant("Hausse des places de formation",
                 f"+20 % de places en deuxième année dans chaque région de formation calibrée, à partir de la "
                 f"rentrée {first} ; premières installations en {first + STUDY_YEARS}.",
                 formation={**places, "rentree": first}),
         variant("Attractivité internationale",
-                f"+30 % d'arrivées de psychiatres diplômés à l'étranger chaque année dès {first}, sans délai.",
+                f"Supplément annuel égal à 30 % de l’accroissement net positif estimé des diplômés à l’étranger dès {first}, sans délai.",
                 immigration={"hausse": 30, "debut": first}),
         variant("Sans correction de l'internat",
                 "Aucune dégradation future du remplissage de l'internat : toutes les cohortes conservent "
@@ -1618,7 +1611,7 @@ def scenario_highlights(scenario, context, labels):
         lines.append("Places de formation : aucune hausse")
     hausse = offre["immigration"]["hausse"]
     lines.append(f"Diplômés à l'étranger : +{hausse} % dès {offre['immigration']['debut']}"
-                 if hausse else "Diplômés à l'étranger : tendance seule")
+                 if hausse else "Diplômés à l'étranger : aucun ajout (référence DREES)")
     lines.append("Périmètre : " + ("adultes, pédopsychiatres retirés" if offre["perimetre"]["exclure_pedopsychiatres"] else "adultes et enfants couverts"))
     lines.append("Internat : " + offre["internat"]["methode"])
     lines.append(f"Politiques de demande actives : {sum(p['active'] for p in scenario.get('politiques', []))}")
@@ -1872,15 +1865,13 @@ def dynamics_diagnostic(panel, contributions, context, scenario):
     diagnostic["effectif_reference"] = pieces.reference
     diagnostic["effet_dynamique"] = pieces.dynamique
     diagnostic["effet_internat"] = pieces.internat
-    diagnostic["tendance_etranger"] = pieces.etranger_tendance
     diagnostic["ajout_immigration"] = pieces.immigration
     diagnostic["ajout_formation"] = pieces.formation
     diagnostic["avant_ajouts"] = pieces.reference + pieces.dynamique + pieces.internat
-    diagnostic["hors_formation"] = diagnostic.avant_ajouts + pieces.etranger_tendance + pieces.immigration
-    # Les diplômés à l'étranger sont déjà inclus des deux côtés dans l'observé.
-    # En projection, leur croissance doit aussi entrer dans le total national
-    # comparé au département. Même règle pour les ajouts de politique publique :
-    # une hausse répartie selon les parts à l'ancrage ne crée aucun écart territorial.
+    diagnostic["hors_formation"] = diagnostic.avant_ajouts + pieces.immigration
+    # Les diplômés à l'étranger restent inclus dans la référence DREES.
+    # Seul le supplément simulé entre dans les deux termes de la comparaison.
+    # Une hausse répartie selon les parts à l'ancrage ne crée aucun écart territorial.
     diagnostic["reference_nationale_hors_formation"] = count_reference(
         diagnostic, context["baseline"], "hors_formation")
     diagnostic["reference_nationale"] = count_reference(diagnostic, context["baseline"], "effectif")
@@ -2743,7 +2734,7 @@ def scenario_short_lines(scenario):
     size = (f"+{places[0]} %" if len(set(places)) == 1 else f"+{min(places)} à +{max(places)} %") if places else ""
     hausse = offre["immigration"]["hausse"]
     return [f"Places : {size} ({len(places)} rég.) dès {first}" if places else "Places : inchangées",
-            f"Étranger : +{hausse} % dès {offre['immigration']['debut']}" if hausse else "Étranger : tendance seule",
+            f"Étranger : +{hausse} % dès {offre['immigration']['debut']}" if hausse else "Étranger : aucun ajout",
             "Internat : correction " + ("active" if offre["internat"]["active"] else "désactivée")]
 
 
@@ -2813,8 +2804,9 @@ def render_tutorial_page(app, projections_page, scenarios_page):
                      "Exporter télécharge ses paramètres.")
             for scenario in app["predefined"].values():
                 st.markdown(f"**{scenario['nom']}** — {scenario['description']}")
-            st.caption("Base comporte déjà les dynamiques départementales, la correction de l'internat "
-                       "et la tendance des diplômés à l'étranger. Une hausse étrangère à 0 % conserve cette tendance.")
+            st.caption("Base comporte déjà les dynamiques départementales et la correction de l'internat. "
+                       "À 0 % de hausse des diplômés à l'étranger, aucun supplément n'est ajouté à la référence DREES. "
+                       "La tendance historique sert uniquement à calibrer une hausse simulée.")
 
         with st.expander("2. Créer et appliquer votre scénario"):
             st.markdown("""
@@ -2841,7 +2833,7 @@ def render_tutorial_page(app, projections_page, scenarios_page):
                 f"en **{formation['rentree']}** et un délai de **{formation['delai']} ans**, les premiers effets "
                 f"apparaissent en **{first_arrival}**. Le lieu de formation peut différer du lieu d'exercice.\n"
                 "- **Diplômés à l'étranger** : la hausse supplémentaire agit dès l'année choisie, sans délai de formation. "
-                "Elle majore l'accroissement net positif retenu par le modèle ; ce pourcentage ne représente pas les entrées brutes observées.\n"
+                "Seule la fraction choisie de l’accroissement net positif estimé est ajoutée ; à 0 %, aucun supplément. Ce pourcentage ne représente pas les entrées brutes observées.\n"
                 "- **Prévention** : une baisse relative de 10 % transforme une prévalence de 20 % en 18 %. "
                 "Avec trois ans de montée en charge, un tiers, puis deux tiers, puis tout l'effet s'appliquent. "
                 "L'effet cesse après la dernière année choisie. Il ne se cumule pas à nouveau chaque année.\n"
@@ -3543,8 +3535,8 @@ def render_projections_page(app, scenarios_page):
         if active:
             st.info(f"Dynamique réellement appliquée : OUI, dès {anchor + 1}. Pente d'effectif estimée sur {start}–{anchor} puis raccordée à l'observation {anchor}.")
         else:
-            st.warning("Dynamique réellement appliquée : NON. La tendance nationale des arrivées étrangères reste active, même avec le curseur à 0 %. Elle peut produire des écarts territoriaux. Des projections régionales détaillées peuvent aussi avoir leur propre évolution.")
-        st.write(f"Les courbes montrent un écart en nombre de psychiatres. Chaque effectif départemental est comparé au total national de la même année et du même scénario, multiplié par la part du département observée en {anchor}. La correction de l’internat, la tendance des diplômés à l’étranger et les hausses de places ou d’arrivées sont incluses dans les deux termes de la comparaison.")
+            st.warning("Dynamique réellement appliquée : NON. Seuls les suppléments de diplômés à l’étranger simulés par le curseur peuvent créer des écarts territoriaux liés à cette politique. Des projections régionales détaillées peuvent aussi avoir leur propre évolution.")
+        st.write(f"Les courbes montrent un écart en nombre de psychiatres. Chaque effectif départemental est comparé au total national de la même année et du même scénario, multiplié par la part du département observée en {anchor}. La correction de l’internat et les suppléments simulés de places ou d’arrivées sont inclus dans les deux termes de la comparaison.")
         st.caption("Une hausse nationale répartie selon les parts départementales de l’année d’ancrage ne crée aucun écart. La somme des écarts de tous les départements vaut zéro chaque année. Les effets des politiques sur les effectifs restent visibles dans les indicateurs et la décomposition ci-dessous.")
         show_fit = st.checkbox("Afficher la droite estimée sur les observations", value=False, key="show_trend_fit")
         departments = st.multiselect("Départements à comparer", sorted(names), default=["75"] if "75" in names else [sorted(names)[0]],
@@ -3568,14 +3560,12 @@ def render_projections_page(app, scenarios_page):
             with st.expander(f"Décomposition des effectifs en {year}"):
                 detail = diagnostic[(diagnostic.annee == year) & diagnostic.dep.isin(departments)].copy()
                 detail.insert(1, "nom", detail.dep.map(names))
-                st.dataframe(detail[["dep", "nom", "effectif_reference", "effet_dynamique", "effet_internat", "tendance_etranger", "ajout_immigration", "ajout_formation", "effectif", "reference_nationale", "ecart_complet"]].rename(
+                st.dataframe(detail[["dep", "nom", "effectif_reference", "effet_dynamique", "effet_internat", "ajout_immigration", "ajout_formation", "effectif", "reference_nationale", "ecart_complet"]].rename(
                     columns={"effectif_reference": "Référence sans modulation", "effet_dynamique": "Effet départemental", "effet_internat": "Correction internat",
-                             "tendance_etranger": "Tendance étrangère / 2026", "ajout_immigration": "Hausse du curseur étranger", "ajout_formation": "Ajout des places", "effectif": "Effectif final",
+                             "ajout_immigration": "Supplément diplômés à l’étranger", "ajout_formation": "Ajout des places", "effectif": "Effectif final",
                              "reference_nationale": "Référence nationale du graphique", "ecart_complet": "Écart affiché"}), hide_index=True, width="stretch")
                 st.caption("L'effet départemental inclut la saturation et la renormalisation. L'ajout des places est un nombre de psychiatres supplémentaires, toujours positif ou nul.")
                 st.caption(f"Référence nationale du graphique = total national final du scénario × part du département en {anchor}. Écart affiché = effectif final − cette référence. Cette référence sert à la comparaison ; elle ne s’ajoute pas aux composantes de l’effectif.")
-            if state["foreign_trend_limited_rows"]:
-                st.warning("L’écart cumulé des arrivées étrangères aurait rendu certains effectifs départementaux négatifs. Leur correction a été limitée à un effectif nul ; la décomposition montre le retrait effectivement appliqué.")
         else:
             st.info("Sélectionner au moins un département pour afficher les courbes.")
     with tab_status:
@@ -3647,7 +3637,7 @@ def render_projections_page(app, scenarios_page):
         st.write(f"Projection avant saturation = total national de référence × part départementale de {anchor} + pente départementale × années depuis {anchor}. Les pentes somment à zéro. L'effet commence dès {anchor + 1}. Le lissage sous 1 psychiatre et la renormalisation préservent des effectifs non négatifs et le total national.")
         if metadata["mode_projection"] == "regional":
             st.write(f"Lorsque les dynamiques sont activées, le total des projections régionales sert de trajectoire nationale : leur ventilation régionale est remplacée par les parts {anchor} et les écarts départementaux. Désactiver les dynamiques rétablit la ventilation régionale de référence.")
-        st.write(f"Correspondance diplôme → exercice : parts fixes en {anchor}. La tendance nationale du stock de diplômés étrangers est estimée depuis {proposed['mobilite']['debut']}, sans taux de retraite. Le curseur majore uniquement son accroissement net positif, qui ne mesure pas les entrées brutes. Le code 99 désigne le lieu du diplôme, pas la nationalité.")
+        st.write(f"Correspondance diplôme → exercice : parts fixes en {anchor}. La tendance nationale du stock de diplômés étrangers est estimée depuis {proposed['mobilite']['debut']}, sans taux de retraite. La tendance sert uniquement à calibrer le supplément : hausse (%) / 100 × accroissement net positif annuel, dès l’année choisie, puis cumul sans sorties. À 0 %, aucun supplément ni retrait ; la référence DREES conserve ses propres hypothèses. Le flux net ne mesure pas les entrées brutes. Le code 99 désigne le lieu du diplôme, pas la nationalité.")
         st.caption("Le retrait des pédopsychiatres repose sur les qualifications enfant/adolescent du RPPS (SM43 et SM92), pas sur toute l'activité de soins réalisée auprès des enfants. Le taux national observé de chaque année s'applique uniformément ; le dernier taux est maintenu en projection.")
         with st.expander("Sources et champ des effectifs"):
             st.write(f"Onglet de projection des actifs : {metadata['onglet_drees']}.")
