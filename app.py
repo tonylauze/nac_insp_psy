@@ -2880,8 +2880,8 @@ def render_tutorial_page(app, projections_page, scenarios_page):
              "Comparez les actes disponibles, les actes nécessaires, l'effectif cible et les manques départementaux. Sélectionnez les départements et la courbe à afficher ; exportez le rapprochement annuel si besoin.",
              "La cible dépend notamment de la couverture, des actes par personne et de l'activité mobilisable. La fourchette est une sensibilité à l'activité, pas un intervalle de confiance. Les surplus d'un département ne compensent pas automatiquement les manques d'un autre."),
             ("Études",
-             "Choisissez une année et survolez les points du graphique avant/après pour comparer le scénario actif avec le même scénario sans politiques publiques.",
-             "Toutes les interventions de formation, de diplômés à l’étranger et de prévention sont comparées conjointement. Les hypothèses structurelles et de rapprochement sont inchangées. Le solde signé vaut effectif moins cible centrale ; au-dessus de la diagonale, le solde s’améliore."),
+             "Choisissez une année : chaque point représente un département, avec le solde sans politiques en abscisse et le gain de solde en ordonnée. Survolez le point pour comparer les effectifs et les cibles avant/après.",
+             "Toutes les interventions de formation, de diplômés à l’étranger et de prévention sont comparées conjointement. Les hypothèses structurelles et de rapprochement sont inchangées. Le solde signé vaut effectif moins cible centrale. Le gain est le solde après moins le solde avant ; un gain positif indique une amélioration. La droite oblique indique la cible atteinte. Les statistiques distinguent les effectifs supplémentaires des gains liés à la baisse de la cible, et comptent les sorties du déficit."),
             ("Calibration et hypothèses",
              "Retrouvez la méthode, les sources, la calibration des places et les conventions du modèle pour expliquer un résultat.",
              "Le tableau de formation décrit l'effet de +1 % pour la première cohorte. Les cohortes suivantes s'accumulent. Les résultats sont des scénarios exploratoires dont les hypothèses doivent accompagner toute présentation."),
@@ -3520,59 +3520,85 @@ def ensure_policy_comparison(reference, context, matching_context, scenario, dem
     return compared
 
 
+def policy_summary(rows):
+    """Bilan à périmètre commun, classement selon le solde contrefactuel initial."""
+    valid = np.isfinite(rows.solde_psychiatres_avant) & np.isfinite(rows.solde_psychiatres_apres)
+    rows = rows.loc[valid].copy()
+    tolerance = 1e-8  # uniquement pour neutraliser les résidus numériques autour de zéro
+    initial_deficit = rows.solde_psychiatres_avant < -tolerance
+    final_deficit = rows.solde_psychiatres_apres < -tolerance
+    added = rows.effectif_apres - rows.effectif_avant
+    target_reduction = rows.psychiatres_cibles_avant - rows.psychiatres_cibles_apres
+    gain = rows.solde_psychiatres_apres - rows.solde_psychiatres_avant
+    def aggregate(mask):
+        return {"departements": int(mask.sum()), "ajout_effectif": float(added[mask].sum()),
+                "reduction_cible": float(target_reduction[mask].sum()), "gain_solde": float(gain[mask].sum())}
+    return {"sous_dotes": aggregate(initial_deficit), "autres": aggregate(~initial_deficit),
+            "basculements_positifs": int((initial_deficit & ~final_deficit).sum()),
+            "basculements_negatifs": int((~initial_deficit & final_deficit).sum()),
+            "deficit_avant": int(initial_deficit.sum()), "deficit_apres": int(final_deficit.sum()),
+            "n": len(rows)}
+
+
 def policy_comparison_figure(rows, names, year):
-    """Un segment vertical par département, de (avant, avant) à (avant, après)."""
+    """Un point par département : (solde initial, gain de solde), en unités brutes."""
     rows = rows[np.isfinite(rows.solde_psychiatres_avant) &
                 np.isfinite(rows.solde_psychiatres_apres)].copy()
     if rows.empty:
         raise ValueError("Aucun solde avant/après calculable pour cette année.")
     x = rows.solde_psychiatres_avant.to_numpy(dtype=float)
-    y = rows.solde_psychiatres_apres.to_numpy(dtype=float)
-    # Même domaine et même unité sur les deux axes ; zéro toujours visible.
-    low = min(0.0, float(x.min()), float(y.min()))
-    high = max(0.0, float(x.max()), float(y.max()))
-    margin = max(1.0, 0.06 * (high - low))
-    low, high = low - margin, high + margin
-    red, green, neutral = "#b83c4c", "#22834e", "#64748b"
-    def colors(values):
-        return np.where(values < 0, red, np.where(values > 0, green, neutral)).tolist()
+    after = rows.solde_psychiatres_apres.to_numpy(dtype=float)
+    y = after - x
+    tol = 1e-8
+    initial_deficit, final_deficit = x < -tol, after < -tol
+    # Échelles linéaires indépendantes : ne pas écraser l'amplitude des gains
+    # avec une contrainte d'aspect identique. Tous les départements restent visibles.
+    def bounds(values):
+        low, high = min(0.0, float(values.min())), max(0.0, float(values.max()))
+        margin = max(1.0, .055 * (high - low))
+        return low - margin, high + margin
+    xmin, xmax = bounds(x)
+    ymin, ymax = bounds(y)
     fig = go.Figure()
-    fig.add_hrect(y0=low, y1=0, fillcolor="#fbecef", opacity=0.55, line_width=0, layer="below")
-    fig.add_hrect(y0=0, y1=high, fillcolor="#e8f4eb", opacity=0.55, line_width=0, layer="below")
-    fig.add_hline(y=0, line_color="#64748b", line_width=1)
-    fig.add_vline(x=0, line_color="#64748b", line_width=1)
-    fig.add_trace(go.Scatter(x=[low, high], y=[low, high], mode="lines",
-        line=dict(color="#64748b", dash="dash", width=1.3), name="Aucun effet", hoverinfo="skip"))
-    sx, sy = [], []
-    for a, b in zip(x, y):
-        sx.extend([a, a, None])
-        sy.extend([a, b, None])
-    fig.add_trace(go.Scatter(x=sx, y=sy, mode="lines", line=dict(color="#87919f", width=1.3),
-                             showlegend=False, hoverinfo="skip"))
-    # Les deux marqueurs restent identifiables même sans effet (anneau plus grand).
-    data = [[f"{dep} · {names.get(dep, dep)}", a, b, delta, n0, t0, n1, t1, d0, d1]
+    fig.add_vrect(x0=xmin, x1=0, fillcolor="#fbecef", opacity=.42, line_width=0, layer="below")
+    fig.add_vrect(x0=0, x1=xmax, fillcolor="#e8f4eb", opacity=.42, line_width=0, layer="below")
+    fig.add_hline(y=0, line_color="#64748b", line_width=1.2)
+    fig.add_vline(x=0, line_color="#64748b", line_width=1.2)
+    # Solde après = solde initial + gain. La frontière y = -x est tracée
+    # uniquement dans le domaine visible, pour ne pas élargir les axes.
+    left, right = max(xmin, -ymax), min(xmax, -ymin)
+    if left < right:
+        fig.add_trace(go.Scatter(x=[left, right], y=[-left, -right], mode="lines",
+            line=dict(color="#64748b", dash="dash", width=1.5),
+            name="Cible après : gain = −solde initial", hoverinfo="skip"))
+    data = np.array([[f"{dep} · {names.get(dep, dep)}", a, b, delta, n0, t0, n1, t1, d0, d1,
+                     n1 - n0, t0 - t1]
             for dep, a, b, delta, n0, t0, n1, t1, d0, d1 in zip(
-                rows.dep, x, y, rows.effet_politique, rows.effectif_avant,
+                rows.dep, x, after, y, rows.effectif_avant,
                 rows.psychiatres_cibles_avant, rows.effectif_apres, rows.psychiatres_cibles_apres,
-                rows.persons_with_need_avant, rows.persons_with_need_apres)]
+                rows.persons_with_need_avant, rows.persons_with_need_apres)], dtype=object)
     hover = ("<b>%{customdata[0]}</b><br>Solde avant : %{customdata[1]:+.2f} psychiatres"
              "<br>Solde après : %{customdata[2]:+.2f} psychiatres"
-             "<br>Effet : %{customdata[3]:+.2f} psychiatres"
-             "<br>Offre avant / après : %{customdata[4]:.2f} / %{customdata[6]:.2f}"
+             "<br>Gain de solde : %{customdata[3]:+.2f} psychiatres"
+             "<br>Effectif avant / après : %{customdata[4]:.2f} / %{customdata[6]:.2f}"
              "<br>Cible avant / après : %{customdata[5]:.2f} / %{customdata[7]:.2f}"
+             "<br>Psychiatres supplémentaires : %{customdata[10]:+.2f}"
+             "<br>Réduction de la cible : %{customdata[11]:+.2f}"
              "<br>Besoin avant / après : %{customdata[8]:.1f} / %{customdata[9]:.1f}")
-    fig.add_trace(go.Scatter(x=x, y=x, mode="markers", name="Avant (sans politiques)", customdata=data,
-        marker=dict(symbol="circle-open", size=13, color=colors(x), line=dict(width=2)),
-        hovertemplate=hover + "<extra>Avant</extra>"))
-    fig.add_trace(go.Scatter(x=x, y=y, mode="markers", name="Après (avec politiques)", customdata=data,
-        marker=dict(symbol="circle", size=8, color=colors(y)),
-        hovertemplate=hover + "<extra>Après</extra>"))
-    fig.update_layout(title=f"Effet conjoint des politiques publiques — {year}", height=650,
-        xaxis=dict(title="Solde avant les politiques (psychiatres)", range=[low, high], zeroline=False),
-        yaxis=dict(title="Solde après les politiques (psychiatres)", range=[low, high], zeroline=False,
-                   scaleanchor="x", scaleratio=1, constrain="domain"),
-        hovermode="closest", legend=dict(orientation="h", y=-0.16, x=0),
-        margin=dict(l=65, r=30, t=55, b=100), separators=", ")
+    groups = ((initial_deficit & final_deficit, "Déficit persistant", "#b83c4c", "circle"),
+              (initial_deficit & ~final_deficit, "Cible atteinte grâce aux politiques", "#c18a19", "diamond"),
+              (~initial_deficit & ~final_deficit, "Déjà à la cible ou au-dessus", "#22834e", "circle"),
+              (~initial_deficit & final_deficit, "Basculement en déficit", "#8055a0", "x"))
+    for mask, label, color, symbol in groups:
+        if mask.any():
+            fig.add_trace(go.Scatter(x=x[mask], y=y[mask], mode="markers", name=label,
+                customdata=data[mask], marker=dict(symbol=symbol, size=8, color=color, opacity=.82,
+                line=dict(color="white", width=.6)), hovertemplate=hover + "<extra>%{fullData.name}</extra>"))
+    fig.update_layout(title=f"Gain de solde selon la situation initiale — {year}", height=650,
+        xaxis=dict(title="Solde sans politiques (psychiatres)", range=[xmin, xmax], zeroline=False),
+        yaxis=dict(title="Gain de solde : après − avant (équiv. psychiatres)", range=[ymin, ymax], zeroline=False),
+        dragmode="zoom", hovermode="closest", legend=dict(orientation="h", y=-0.18, x=0),
+        margin=dict(l=80, r=30, t=55, b=115), separators=", ")
     return fig
 
 
@@ -3615,13 +3641,36 @@ def render_studies_tab(reference, context, matching_context, scenario, demand, m
                    + ", ".join(missing))
     if not valid.any():
         return
+    summary = policy_summary(rows)
+    under, other = summary["sous_dotes"], summary["autres"]
+    cols = st.columns(3)
+    for col, group, label in ((cols[0], under, "Zones initialement sous-dotées"),
+                              (cols[1], other, "Zones initialement à la cible ou sur-dotées")):
+        with col:
+            st.metric(label, format_quantity(group["ajout_effectif"], 1, signed=True),
+                      help="Variation du nombre de psychiatres en exercice, sans compter la baisse de la cible due à la prévention.")
+            st.caption(f"{group['departements']} département(s) · psychiatres supplémentaires. "
+                       f"Gain de solde : {format_quantity(group['gain_solde'], 1, signed=True)} ; "
+                       f"dont réduction de la cible : {format_quantity(group['reduction_cible'], 1, signed=True)}.")
+    with cols[2]:
+        st.metric("Départements sortant du déficit", summary["basculements_positifs"],
+                  help="Solde initial négatif, puis solde nul ou positif après politiques. Comparaison à la cible centrale.")
+        st.caption(f"Départements déficitaires : {summary['deficit_avant']} → {summary['deficit_apres']} "
+                   f"sur {summary['n']} comparables. Entrées en déficit : {summary['basculements_negatifs']}.")
+    st.caption("Les zones sont classées selon leur situation initiale (sans politiques). "
+               "Le gain de solde additionne les psychiatres supplémentaires et la réduction de l'effectif cible ; "
+               "la prévention peut donc améliorer le solde sans augmenter les effectifs.")
     if np.allclose(rows.loc[valid, "effet_politique"], 0, atol=1e-8, rtol=0):
-        st.info("Aucun effet sur les soldes à cette date : les points avant et après coïncident. "
+        st.info("Aucun effet sur les soldes à cette date : tous les points sont sur la ligne horizontale de gain nul. "
                 "Vérifiez les politiques activées, leur calendrier et le besoin sélectionné.")
-    st.plotly_chart(policy_comparison_figure(rows, names, year), width="stretch", key="studies_policy_chart")
-    st.caption("Solde = effectif de psychiatres − cible centrale estimée. Rouge : déficit ; vert : excédent ; gris : équilibre. "
-               "Cercle creux : avant ; cercle plein : après. Le déplacement vertical mesure la variation du solde. "
-               "Au-dessus de la diagonale : amélioration ; en dessous : dégradation. Survolez un point pour lire les valeurs.")
+    st.plotly_chart(policy_comparison_figure(rows, names, year), width="stretch", key="studies_policy_chart",
+                    config={"scrollZoom": True, "displayModeBar": True, "displaylogo": False})
+    st.caption("Un point = un département. À gauche : déficit initial ; à droite : excédent initial. "
+               "Plus le point est haut, plus le solde s'améliore. Gain nul sur l'horizontale y = 0 ; "
+               "la droite oblique en tirets correspond à un solde final nul (au-dessus : cible dépassée). "
+               "Rouge : déficit persistant ; orange : sortie du déficit ; vert : déjà à la cible ou au-dessus ; "
+               "violet : entrée en déficit. Survolez un point pour lire les valeurs exactes. "
+               "Zoom par sélection ou molette ; double-clic pour rétablir l'ensemble des départements.")
 
 
 def render_projections_page(app, scenarios_page):
