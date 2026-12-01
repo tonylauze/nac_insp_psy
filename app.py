@@ -2669,55 +2669,62 @@ PAGE_STYLE = f"""<style>
 [data-testid="stSidebarNavLink"][aria-current="page"] {{background: #c53948; border-color: #c53948;}}
 [data-testid="stSidebarNavLink"][aria-current="page"] * {{color: #ffffff !important;}}
 
-/* Navigation : carte source, branches arrondies, aide indépendante. */
-[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{padding-left: .85rem; padding-right: .85rem;}}
-.st-key-scenario_navigation, .st-key-nav_tree {{min-width:0;}}
-.st-key-scenario_navigation [data-testid="stVerticalBlock"] {{gap: .55rem;}}
-.psy-nav-label {{font-size:.72rem; font-weight:700; letter-spacing:.075em; text-transform:uppercase; opacity:.72; padding:.25rem .25rem .05rem;}}
+/* Navigation : aplats mats, deux branches continues, espacements réguliers. */
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{padding-left:.95rem; padding-right:.95rem;}}
+.st-key-scenario_navigation, .st-key-nav_tree {{min-width:0; box-sizing:border-box;}}
+.st-key-scenario_navigation {{gap:.8rem !important;}}
+.st-key-scenario_navigation [data-testid="stVerticalBlock"] {{min-width:0;}}
+.psy-nav-label {{font-size:.71rem; font-weight:650; letter-spacing:.09em; text-transform:uppercase; opacity:.69; padding:.2rem .2rem .14rem;}}
 .st-key-scenario_navigation [data-testid="stPageLink-NavLink"] {{
-    box-sizing:border-box; width:100%; min-width:0; min-height:2.9rem; border:1px solid rgba(100,90,90,.16);
-    border-radius:.85rem; padding:.65rem .68rem; margin:0; background:var(--background-color,#fff);
-    box-shadow:0 3px 9px rgba(55,40,45,.055); transition:background .15s, border-color .15s;
+    box-sizing:border-box; width:100%; min-width:0; height:2.8rem; min-height:2.8rem;
+    display:flex; align-items:center; gap:.55rem; border:1px solid rgba(120,98,98,.19);
+    border-radius:.8rem; padding:.55rem .68rem; margin:0; background:var(--background-color,#fff);
+    box-shadow:0 2px 6px rgba(55,40,45,.035); transition:background .15s, border-color .15s;
 }}
-.st-key-scenario_navigation [data-testid="stPageLink-NavLink"] p {{font-size:.96rem; font-weight:650; line-height:1.25;}}
-.st-key-scenario_navigation [data-testid="stPageLink-NavLink"]:hover {{border-color:#c53948; background:rgba(197,57,72,.055);}}
+.st-key-scenario_navigation [data-testid="stPageLink-NavLink"] p {{font-size:.96rem; font-weight:650; line-height:1.3; margin:0;}}
+.st-key-scenario_navigation [data-testid="stPageLink-NavLink"]:hover {{border-color:rgba(173,65,74,.48); background:rgba(173,65,74,.045);}}
 .st-key-scenario_navigation .st-key-nav_scenarios_active [data-testid="stPageLink-NavLink"],
 .st-key-scenario_navigation .st-key-nav_projections_active [data-testid="stPageLink-NavLink"],
 .st-key-scenario_navigation .st-key-nav_studies_active [data-testid="stPageLink-NavLink"],
 .st-key-scenario_navigation .st-key-nav_tutorial_active [data-testid="stPageLink-NavLink"] {{
-    background:linear-gradient(135deg,#bd414b,#a64048); border-color:#ad404a; box-shadow:0 5px 13px rgba(170,55,65,.19);
+    background:#ad414a; border-color:#ad414a; box-shadow:0 3px 9px rgba(173,65,74,.12);
 }}
 .st-key-scenario_navigation .st-key-nav_scenarios_active [data-testid="stPageLink-NavLink"] *,
 .st-key-scenario_navigation .st-key-nav_projections_active [data-testid="stPageLink-NavLink"] *,
 .st-key-scenario_navigation .st-key-nav_studies_active [data-testid="stPageLink-NavLink"] *,
 .st-key-scenario_navigation .st-key-nav_tutorial_active [data-testid="stPageLink-NavLink"] * {{color:#fff !important;}}
-.psy-scenario-card {{box-sizing:border-box; position:relative; border:1px solid rgba(176,65,75,.12); border-radius:1rem;
-    background:linear-gradient(135deg,rgba(197,57,72,.035),rgba(197,57,72,.10)); padding:.8rem .85rem .85rem 1rem;
-    overflow-wrap:anywhere;}}
-.psy-scenario-card:before {{content:""; position:absolute; left:.32rem; top:2.1rem; bottom:.75rem; width:4px; background:#cf7880; border-radius:8px;}}
-.psy-side-section {{font-size:.77rem; opacity:.76; line-height:1.35;}}
-.psy-side-scenario {{font-size:1.14rem; font-weight:750; line-height:1.3; margin-top:.24rem;}}
-.st-key-nav_tree {{position:relative; padding-left:1.65rem; margin-left:.25rem;}}
-.st-key-nav_tree:before {{content:""; position:absolute; left:.44rem; top:-.6rem; height:calc(100% - 1.45rem);
-    width:2px; background:#c9a7a5; border-radius:2px; pointer-events:none;}}
-.psy-nav-pill {{display:inline-block; font-size:.72rem; font-weight:650; color:#aa4951; background:rgba(197,57,72,.085);
-    border-radius:999px; padding:.26rem .65rem; margin:.05rem 0 .14rem; line-height:1.35;}}
-.st-key-nav_leaf, .st-key-nav_leaf_eval {{position:relative; min-width:0;}}
-.st-key-nav_leaf:before, .st-key-nav_leaf_eval:before {{content:""; position:absolute; left:-1.21rem; top:calc(50% - .8rem);
-    width:1.03rem; height:.8rem; border-left:2px solid #c9a7a5; border-bottom:2px solid #c9a7a5;
-    border-bottom-left-radius:.8rem; pointer-events:none;}}
-.st-key-nav_leaf:after, .st-key-nav_leaf_eval:after {{content:""; position:absolute; left:-.28rem; top:calc(50% - 4px);
-    width:8px; height:8px; border-radius:50%; background:#c66a73; pointer-events:none;}}
-.psy-sidebar-separator {{height:1px; background:rgba(120,105,105,.18); margin:.6rem .2rem .35rem;}}
-.psy-params-card {{border:1px solid rgba(140,90,90,.15); border-radius:.95rem; overflow:hidden; background:var(--background-color,#fff);
-    box-shadow:0 3px 10px rgba(55,40,45,.045); margin-top:.45rem;}}
-.psy-side-params-title {{display:flex; align-items:center; gap:.45rem; font-size:.73rem; font-weight:750; text-transform:uppercase;
-    letter-spacing:.035em; line-height:1.35; background:rgba(197,57,72,.07); padding:.65rem .7rem;}}
-.psy-side-params-title svg {{color:#b24b55; flex-shrink:0;}}
+.psy-scenario-card {{box-sizing:border-box; position:relative; border:1px solid rgba(176,65,75,.13); border-radius:.85rem;
+    background:rgba(173,65,74,.055); padding:.65rem .78rem .7rem 1rem; overflow-wrap:anywhere;}}
+.psy-side-section {{font-size:.76rem; opacity:.74; line-height:1.3;}}
+.psy-side-scenario {{position:relative; font-size:1.08rem; font-weight:720; line-height:1.35; margin-top:.3rem;}}
+.psy-side-scenario:before {{content:""; position:absolute; left:-.55rem; top:.12rem; bottom:.12rem; width:3px; background:#c27d82; border-radius:3px;}}
+.st-key-nav_tree {{position:relative; padding-left:1.55rem; margin:0; gap:.65rem !important; overflow:visible;}}
+/* Même axe pour le tronc et les coudes ; la dernière branche termine le trait. */
+.st-key-nav_tree:before {{content:""; position:absolute; left:.42rem; top:-.8rem; bottom:2.03rem;
+    width:1.5px; background:#cbb5b4; border-radius:2px; pointer-events:none;}}
+.psy-nav-pill {{display:inline-block; font-size:.70rem; font-weight:550; color:#a34e55;
+    background:rgba(173,65,74,.065); border-radius:999px; padding:.23rem .52rem; margin:.05rem 0 .1rem; line-height:1.35;}}
+.st-key-nav_leaf, .st-key-nav_leaf_eval {{position:relative; min-width:0; overflow:visible; min-height:2.8rem;}}
+.st-key-nav_leaf:before, .st-key-nav_leaf_eval:before {{content:""; position:absolute; box-sizing:border-box;
+    left:-1.13rem; top:calc(50% - .65rem); width:1.13rem; height:.65rem;
+    border-left:1.5px solid #cbb5b4; border-bottom:1.5px solid #cbb5b4;
+    border-bottom-left-radius:.65rem; pointer-events:none;}}
+.st-key-nav_leaf:after, .st-key-nav_leaf_eval:after {{content:""; position:absolute; z-index:1; left:-3px; top:calc(50% - 3px);
+    width:6px; height:6px; border-radius:50%; background:#bf7880; pointer-events:none;}}
+.psy-sidebar-separator {{height:1px; background:rgba(120,105,105,.16); margin:.38rem .2rem .12rem;}}
+.st-key-nav_tutorial [data-testid="stPageLink-NavLink"],
+.st-key-nav_tutorial_active [data-testid="stPageLink-NavLink"] {{height:auto; min-height:3.35rem;}}
+.st-key-nav_tutorial [data-testid="stPageLink-NavLink"] p:after,
+.st-key-nav_tutorial_active [data-testid="stPageLink-NavLink"] p:after {{content:"Comprendre l’application"; display:block; font-size:.68rem; font-weight:400; opacity:.72; margin-top:.18rem; line-height:1.25;}}
+.psy-params-card {{border:1px solid rgba(140,90,90,.12); border-radius:.85rem; overflow:hidden; background:var(--background-color,#fff);
+    box-shadow:0 2px 6px rgba(55,40,45,.025); margin-top:.35rem;}}
+.psy-side-params-title {{display:flex; align-items:center; gap:.45rem; font-size:.71rem; font-weight:650; text-transform:uppercase;
+    letter-spacing:.035em; line-height:1.35; background:rgba(173,65,74,.055); padding:.62rem .7rem;}}
+.psy-side-params-title svg {{color:#ad414a; flex-shrink:0;}}
 .psy-params-body {{padding:.4rem .65rem .55rem;}}
 .psy-side-param {{display:flex; align-items:flex-start; gap:.45rem; font-size:.79rem; line-height:1.35; padding:.34rem 0; overflow-wrap:anywhere;}}
 .psy-param-icon {{display:flex; justify-content:center; align-items:center; width:1.45rem; height:1.45rem; flex-shrink:0;
-    border-radius:.4rem; background:rgba(197,57,72,.06); color:#a66a69;}}
+    border-radius:.4rem; background:rgba(173,65,74,.045); color:#a66a69;}}
 .psy-side-param strong {{font-weight:650;}}
 .psy-source-path {{font-size: .78rem; opacity: .75; font-weight: 600;}}
 .st-key-scenario_source {{border-left: 3px solid #c53948 !important;}}
