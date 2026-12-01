@@ -2777,28 +2777,29 @@ def scenario_short_lines(scenario):
 
 def render_sidebar_navigation(pages, current_page, scenario):
     """Deux branches de résultats alimentées par le scénario actif."""
-    def nav_link(key, label, icon, top=False):
+    def nav_link(key, label, icon, top=False, wrap_key=None):
         active = current_page.url_path == pages[key].url_path
-        active_key = "nav_active_top" if (active and top) else ("nav_active" if active else f"nav_{key}")
+        base_key = wrap_key or f"navlink_{key}"
+        active_key = f"{base_key}_active_top" if (active and top) else (f"{base_key}_active" if active else base_key)
         with st.container(key=active_key):
             st.page_link(pages[key], label=label, icon=icon, width="stretch")
 
     with st.sidebar:
         with st.container(key="scenario_navigation"):
             st.markdown('<div class="psy-nav-label">Tableau de bord</div>', unsafe_allow_html=True)
-            nav_link("scenarios", "Scénarios", ":material/tune:", top=True)
+            nav_link("scenarios", "Scénarios", ":material/tune:", top=True, wrap_key="nav_scenarios")
             with st.container(border=True, key="side_active_scenario"):
                 st.markdown('<div class="psy-side-section">⌄ Scénario actif</div>', unsafe_allow_html=True)
                 st.markdown(f'<div class="psy-side-scenario">{scenario["nom"]}</div>', unsafe_allow_html=True)
             st.markdown('<div style="text-align:center"><span class="psy-nav-pill">Ce scénario alimente</span></div>', unsafe_allow_html=True)
             with st.container(key="nav_tree"):
                 with st.container(key="nav_leaf"):
-                    nav_link("projections", "Projections", ":material/map:")
+                    nav_link("projections", "Projections", ":material/map:", wrap_key="nav_branch_projections")
                 with st.container(key="nav_leaf_eval"):
-                    nav_link("studies", "Évaluation", ":material/analytics:")
+                    nav_link("studies", "Évaluation", ":material/analytics:", wrap_key="nav_branch_evaluation")
             st.divider()
-            with st.container(key="nav_tutorial"):
-                nav_link("tutorial", "Tutoriel", ":material/school:")
+            with st.container(key="nav_tutorial_wrap"):
+                nav_link("tutorial", "Tutoriel", ":material/school:", wrap_key="nav_tutorial_link")
         with st.container(border=True, key="sidebar_params"):
             st.markdown('<div class="psy-side-params-title">Paramètres du scénario actif</div>', unsafe_allow_html=True)
             st.markdown(f'<div class="psy-side-param"><strong>Origine :</strong> {scenario["origine"]}</div>', unsafe_allow_html=True)
