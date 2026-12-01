@@ -21,7 +21,7 @@ Interface : trois pages réunies dans le « Tableau de bord » de la barre laté
     (CSV, une ligne par paramètre). Les paramètres ne s'appliquent qu'au clic sur
     « Appliquer » et reviennent au scénario Base dans une nouvelle session.
   - Projections : carte et sélecteurs (thème, indicateur, projection DREES, année),
-    puis les onglets de diagnostic du scénario actif.
+    puis les onglets de diagnostic du scénario actif, dont Études (avant/après politiques).
   - Tutoriel : prise en main, scénarios et lecture des résultats.
 
 Si les projections régionales de psychiatrie manquent, repli AUTOMATIQUE :
@@ -2857,7 +2857,7 @@ def render_tutorial_page(app, projections_page, scenarios_page):
                        "Exportez vos réglages avant de fermer ou de redémarrer l'application.")
 
     with results:
-        st.subheader("Les sept onglets de Projections")
+        st.subheader("Les huit onglets de Projections")
         st.write("Le nom du scénario actif et le bouton d'information en haut de Projections permettent "
                  "de vérifier les hypothèses utilisées à tout moment.")
         guides = (
@@ -2879,6 +2879,9 @@ def render_tutorial_page(app, projections_page, scenarios_page):
             ("Offre / demande",
              "Comparez les actes disponibles, les actes nécessaires, l'effectif cible et les manques départementaux. Sélectionnez les départements et la courbe à afficher ; exportez le rapprochement annuel si besoin.",
              "La cible dépend notamment de la couverture, des actes par personne et de l'activité mobilisable. La fourchette est une sensibilité à l'activité, pas un intervalle de confiance. Les surplus d'un département ne compensent pas automatiquement les manques d'un autre."),
+            ("Études",
+             "Choisissez une année et survolez les points du graphique avant/après pour comparer le scénario actif avec le même scénario sans politiques publiques.",
+             "Toutes les interventions de formation, de diplômés à l’étranger et de prévention sont comparées conjointement. Les hypothèses structurelles et de rapprochement sont inchangées. Le solde signé vaut effectif moins cible centrale ; au-dessus de la diagonale, le solde s’améliore."),
             ("Calibration et hypothèses",
              "Retrouvez la méthode, les sources, la calibration des places et les conventions du modèle pour expliquer un résultat.",
              "Le tableau de formation décrit l'effet de +1 % pour la première cohorte. Les cohortes suivantes s'accumulent. Les résultats sont des scénarios exploratoires dont les hypothèses doivent accompagner toute présentation."),
@@ -3460,6 +3463,167 @@ def render_choropleth(selected, scale_values, value_label, indicator):
     st.caption("France : 101 départements, métropole et cinq DROM. Encarts ultramarins à des échelles géographiques différentes ; couleurs comparables. Les collectivités d'outre-mer hors départements ne figurent pas dans ces données.")
 
 
+def without_public_policies(scenario):
+    """Contrefactuel du scénario actif : seules les interventions sont neutralisées."""
+    before = deepcopy(scenario)
+    for key in before["offre"]["formation"]:
+        if key.startswith("region_"):
+            before["offre"]["formation"][key] = 0
+    before["offre"]["immigration"]["hausse"] = 0
+    before["politiques"] = []
+    return before
+
+
+def policy_comparison(reference, context, matching_context, scenario, demand,
+                      matching, population=None, activity=None):
+    """Comparer le même scénario avec/sans politiques, sans modifier l'état actif."""
+    before = without_public_policies(scenario)
+    # Contexte brut pour l'offre : le retrait des pédopsychiatres est appliqué
+    # une seule fois par apply_modulations, comme pour le scénario actif.
+    panel_before = apply_modulations(reference, before["offre"], context)
+    demand_before = demand.copy(deep=True)
+    # Le moteur a déjà calculé ce besoin avec les mêmes populations, âges,
+    # scénarios épidémiologiques et modificateurs territoriaux, avant les règles.
+    if "persons_without_policy" in demand_before:
+        demand_before["persons_with_need"] = demand_before.persons_without_policy
+    elif any(p["active"] for p in scenario.get("politiques", [])):
+        raise ValueError("La demande avant politiques est indisponible ; comparaison impossible.")
+    detail_before = compute_supply_demand(
+        panel_before, demand_before, population, before["rapprochement"],
+        matching_context["baseline"], matching_context["anchor"], activity)
+    detail_after = matching["detail"]
+    keys = ["dep", "annee", "scenario"]
+    measures = ["effectif", "psychiatres_cibles", "solde_psychiatres", "persons_with_need", "population_total"]
+    compared = detail_before[keys + measures].merge(
+        detail_after[keys + measures], on=keys, suffixes=("_avant", "_apres"),
+        how="outer", indicator=True, validate="one_to_one")
+    if not compared._merge.eq("both").all():
+        raise ValueError("Les périmètres avant et après ne coïncident pas.")
+    if not np.allclose(compared.population_total_avant, compared.population_total_apres,
+                       rtol=0, atol=1e-8):
+        raise ValueError("La population diffère entre les deux simulations.")
+    compared = compared.drop(columns="_merge")
+    compared["effet_politique"] = compared.solde_psychiatres_apres - compared.solde_psychiatres_avant
+    return compared
+
+
+def ensure_policy_comparison(reference, context, matching_context, scenario, demand,
+                             matching, population=None, activity=None):
+    """Cache propre à la session, distinct du rapprochement du scénario actif."""
+    key = matching["key"]
+    saved = st.session_state.get("psy_policy_comparison", {})
+    if saved.get("key") == key:
+        return saved["detail"]
+    compared = policy_comparison(reference, context, matching_context, scenario, demand,
+                                 matching, population, activity)
+    st.session_state.psy_policy_comparison = {"key": key, "detail": compared}
+    return compared
+
+
+def policy_comparison_figure(rows, names, year):
+    """Un segment vertical par département, de (avant, avant) à (avant, après)."""
+    rows = rows[np.isfinite(rows.solde_psychiatres_avant) &
+                np.isfinite(rows.solde_psychiatres_apres)].copy()
+    if rows.empty:
+        raise ValueError("Aucun solde avant/après calculable pour cette année.")
+    x = rows.solde_psychiatres_avant.to_numpy(dtype=float)
+    y = rows.solde_psychiatres_apres.to_numpy(dtype=float)
+    # Même domaine et même unité sur les deux axes ; zéro toujours visible.
+    low = min(0.0, float(x.min()), float(y.min()))
+    high = max(0.0, float(x.max()), float(y.max()))
+    margin = max(1.0, 0.06 * (high - low))
+    low, high = low - margin, high + margin
+    red, green, neutral = "#b83c4c", "#22834e", "#64748b"
+    def colors(values):
+        return np.where(values < 0, red, np.where(values > 0, green, neutral)).tolist()
+    fig = go.Figure()
+    fig.add_hrect(y0=low, y1=0, fillcolor="#fbecef", opacity=0.55, line_width=0, layer="below")
+    fig.add_hrect(y0=0, y1=high, fillcolor="#e8f4eb", opacity=0.55, line_width=0, layer="below")
+    fig.add_hline(y=0, line_color="#64748b", line_width=1)
+    fig.add_vline(x=0, line_color="#64748b", line_width=1)
+    fig.add_trace(go.Scatter(x=[low, high], y=[low, high], mode="lines",
+        line=dict(color="#64748b", dash="dash", width=1.3), name="Aucun effet", hoverinfo="skip"))
+    sx, sy = [], []
+    for a, b in zip(x, y):
+        sx.extend([a, a, None])
+        sy.extend([a, b, None])
+    fig.add_trace(go.Scatter(x=sx, y=sy, mode="lines", line=dict(color="#87919f", width=1.3),
+                             showlegend=False, hoverinfo="skip"))
+    # Les deux marqueurs restent identifiables même sans effet (anneau plus grand).
+    data = [[f"{dep} · {names.get(dep, dep)}", a, b, delta, n0, t0, n1, t1, d0, d1]
+            for dep, a, b, delta, n0, t0, n1, t1, d0, d1 in zip(
+                rows.dep, x, y, rows.effet_politique, rows.effectif_avant,
+                rows.psychiatres_cibles_avant, rows.effectif_apres, rows.psychiatres_cibles_apres,
+                rows.persons_with_need_avant, rows.persons_with_need_apres)]
+    hover = ("<b>%{customdata[0]}</b><br>Solde avant : %{customdata[1]:+.2f} psychiatres"
+             "<br>Solde après : %{customdata[2]:+.2f} psychiatres"
+             "<br>Effet : %{customdata[3]:+.2f} psychiatres"
+             "<br>Offre avant / après : %{customdata[4]:.2f} / %{customdata[6]:.2f}"
+             "<br>Cible avant / après : %{customdata[5]:.2f} / %{customdata[7]:.2f}"
+             "<br>Besoin avant / après : %{customdata[8]:.1f} / %{customdata[9]:.1f}")
+    fig.add_trace(go.Scatter(x=x, y=x, mode="markers", name="Avant (sans politiques)", customdata=data,
+        marker=dict(symbol="circle-open", size=13, color=colors(x), line=dict(width=2)),
+        hovertemplate=hover + "<extra>Avant</extra>"))
+    fig.add_trace(go.Scatter(x=x, y=y, mode="markers", name="Après (avec politiques)", customdata=data,
+        marker=dict(symbol="circle", size=8, color=colors(y)),
+        hovertemplate=hover + "<extra>Après</extra>"))
+    fig.update_layout(title=f"Effet conjoint des politiques publiques — {year}", height=650,
+        xaxis=dict(title="Solde avant les politiques (psychiatres)", range=[low, high], zeroline=False),
+        yaxis=dict(title="Solde après les politiques (psychiatres)", range=[low, high], zeroline=False,
+                   scaleanchor="x", scaleratio=1, constrain="domain"),
+        hovermode="closest", legend=dict(orientation="h", y=-0.16, x=0),
+        margin=dict(l=65, r=30, t=55, b=100), separators=", ")
+    return fig
+
+
+def render_studies_tab(reference, context, matching_context, scenario, demand, matching,
+                       matching_error, population, activity, scenario_drees, names):
+    st.subheader("Effet territorial des politiques publiques")
+    st.write("Comparaison du scénario actif avec le même scénario sans ses politiques publiques : "
+             "hausses de places de formation, hausse des installations de diplômés à l’étranger "
+             "et politiques nationales de demande, toutes neutralisées dans la situation avant.")
+    st.caption("Les hypothèses structurelles, la projection DREES, les scénarios Insee et de besoin, "
+               "le périmètre, la productivité et les paramètres de cible sont identiques. "
+               "Il s’agit d’un effet simulé conjoint, pas d’une estimation causale ni d’une comparaison entre deux années.")
+    if matching is None:
+        st.info(matching_error or "Le rapprochement offre / demande est nécessaire pour calculer les soldes.")
+        return
+    try:
+        with st.spinner("Calcul du scénario contrefactuel sans politiques publiques…"):
+            compared = ensure_policy_comparison(reference, context, matching_context, scenario,
+                                                demand, matching, population, activity)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        st.error(f"Comparaison indisponible : {exc}")
+        return
+    selected = compared[compared.scenario == scenario_drees]
+    years = sorted(selected.annee.unique())
+    if not years:
+        st.info("Aucune année commune pour cette projection DREES.")
+        return
+    # Année propre aux études, indépendante de la carte (2050 par défaut).
+    default_year = min(years, key=lambda a: abs(a - 2050))
+    if st.session_state.get("studies_year") not in years:
+        st.session_state["studies_year"] = int(default_year)
+    year = st.select_slider("Année étudiée", options=[int(a) for a in years], key="studies_year")
+    st.caption(f"Projection DREES : {scenario_drees} (sélection sous la carte). "
+               f"Scénario avec politiques : {scenario['nom']}.")
+    rows = selected[selected.annee == year]
+    valid = np.isfinite(rows.solde_psychiatres_avant) & np.isfinite(rows.solde_psychiatres_apres)
+    if not valid.all():
+        missing = rows.loc[~valid, "dep"].map(lambda d: f"{d} · {names.get(d, d)}")
+        st.warning(f"{len(missing)} département(s) sans solde calculable dans au moins une situation, non représenté(s) : "
+                   + ", ".join(missing))
+    if not valid.any():
+        return
+    if np.allclose(rows.loc[valid, "effet_politique"], 0, atol=1e-8, rtol=0):
+        st.info("Aucun effet sur les soldes à cette date : les points avant et après coïncident. "
+                "Vérifiez les politiques activées, leur calendrier et le besoin sélectionné.")
+    st.plotly_chart(policy_comparison_figure(rows, names, year), width="stretch", key="studies_policy_chart")
+    st.caption("Solde = effectif de psychiatres − cible centrale estimée. Rouge : déficit ; vert : excédent ; gris : équilibre. "
+               "Cercle creux : avant ; cercle plein : après. Le déplacement vertical mesure la variation du solde. "
+               "Au-dessus de la diagonale : amélioration ; en dessous : dégradation. Survolez un point pour lire les valeurs.")
+
+
 def render_projections_page(app, scenarios_page):
     reference, metadata, context = app["reference"], app["metadata"], app["context"]
     signature, names, labels = app["signature"], app["names"], app["labels"]
@@ -3514,6 +3678,7 @@ def render_projections_page(app, scenarios_page):
     for message in policy_warnings(scenario.get("politiques", []), excluded):
         st.warning(message)
     matching, matching_error = None, None
+    population, activity = None, None
     try:
         if demand is not None:
             population, activity = optional_match_inputs()
@@ -3522,9 +3687,9 @@ def render_projections_page(app, scenarios_page):
             matching_error = "Les dossiers demand_projection/ et dataDemand/ doivent être présents pour calculer la demande."
     except (OSError, ValueError, KeyError, TypeError) as exc:
         matching_error = str(exc)
-    tab_map, tab_trends, tab_status, tab_internat, tab_demand, tab_match, tab_method = st.tabs(
+    tab_map, tab_trends, tab_status, tab_internat, tab_demand, tab_match, tab_studies, tab_method = st.tabs(
         ["Carte et indicateurs", "Dynamiques départementales", "Statuts d’exercice", "Internat national",
-         "Demande de soins", "Offre / demande", "Calibration et hypothèses"])
+         "Demande de soins", "Offre / demande", "Études", "Calibration et hypothèses"])
     with tab_map:
         scenario_drees, year = render_map_tab(app, df, demand, demand_error, matching, matching_error, scenario)
     shown_choice = f"Projection DREES : {scenario_drees} · année {year}, réglables sous la carte."
@@ -3622,6 +3787,9 @@ def render_projections_page(app, scenarios_page):
     with tab_match:
         st.caption(shown_choice)
         render_match_tab(matching, matching_error, scenario_drees, year, names)
+    with tab_studies:
+        render_studies_tab(reference, app["context"], context, scenario, demand, matching,
+                           matching_error, population, activity, scenario_drees, names)
     with tab_method:
         st.caption(shown_choice)
         first = proposed["formation"]["rentree"] + proposed["formation"]["delai"]
