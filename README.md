@@ -31,7 +31,9 @@ streamlit run app.py
 
 Dépendances (`requirements.txt`) : `streamlit`, `plotly`, `pandas`, `numpy`, `openpyxl`. Sur Streamlit Cloud, committer `requirements.txt` suffit à installer les dépendances. Si `openpyxl` manque, l'application affiche un message explicite au lieu de planter.
 
-Le premier calcul (lecture des classeurs et calibration) prend environ 45 secondes. Il est ensuite mis en cache en mémoire.
+Le premier calcul prend quelques secondes. Les tables lues dans les classeurs Excel sont enregistrées dans le dossier `cache/` (module `fast_cache.py`), ce qui évite environ une minute de lecture au démarrage. Chaque fichier du cache est associé à une empreinte des fichiers sources et du code de lecture : si l'un d'eux change, le cache est ignoré et les classeurs sont relus normalement. Pour régénérer le cache après une modification des données, supprimer le dossier `cache/`, lancer l'application une fois en local, puis committer le dossier.
+
+Streamlit Community Cloud met l'application en veille après 12 heures sans visite. Le workflow `.github/workflows/keep-alive.yml` la visite toutes les 6 heures avec un navigateur sans interface (script `.github/scripts/keep_alive.py`) et la réveille si besoin. Il peut aussi être lancé à la main depuis l'onglet « Actions » du dépôt. GitHub désactive les tâches planifiées d'un dépôt public après 60 jours sans activité : il faut alors la réactiver dans ce même onglet.
 
 La carte charge le fond de plan [france-geojson](https://github.com/gregoiredavid/france-geojson) (`departements-avec-outre-mer.geojson`) depuis GitHub, et la carte interactive charge Leaflet depuis unpkg. Si ces ressources sont inaccessibles, un avertissement s'affiche ; les tableaux et courbes restent disponibles.
 

@@ -65,6 +65,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from fast_cache import disk_cached  # Démarrage rapide : tables Excel déjà lues (dossier cache/).
+
 try:
     import openpyxl
 except ModuleNotFoundError as exc:
@@ -191,6 +193,7 @@ OLD_REGIONS = {
 }
 
 
+@disk_cached
 def regional_psychiatry(path):
     """Trouver l'onglet par son contenu, même si son nom varie."""
     require_excel_reader()
@@ -249,6 +252,7 @@ def regional_psychiatry(path):
     return result, sheet_name
 
 
+@disk_cached
 def national_psychiatry(path):
     """Lire les effectifs nationaux de psychiatres actifs, sans les étudiants."""
     require_excel_reader()
@@ -323,6 +327,7 @@ def national_to_regions(history, names, national):
     return pd.concat(result, ignore_index=True)
 
 
+@disk_cached
 def historical_psychiatry(path):
     """Lire l'onglet Effectifs : total et quatre modes d'exercice exclusifs."""
     require_excel_reader()
@@ -382,6 +387,7 @@ def historical_psychiatry(path):
     return history, pd.DataFrame(names)
 
 
+@disk_cached
 def pediatric_shares(path):
     """Part nationale des qualifications enfant/adolescent, sans double comptage."""
     require_excel_reader()
@@ -720,6 +726,7 @@ def training_students(path, anchor, names, mobility):
     return stocks, weights
 
 
+@disk_cached
 def diploma_history(path, anchor):
     """Comptes annuels par lieu de diplôme et région d'exercice, dont le code 99."""
     require_excel_reader()
@@ -2040,7 +2047,7 @@ def compute_demand_summary(signature, policies_json="[]", exclude_children=False
     modifiers = read_territorial_modifiers(data_dir / "territorial_modifiers.csv")
     summaries, totals = [], []
     for scenario, path in available_population_files().items():
-        population, years = read_population_workbook(path)
+        population, years = disk_cached(read_population_workbook)(path)
         totals.append(insee_total_population(population, years, scenario))
         columns = [f"POP_{year}" for year in years]
         population = population.astype({column: float for column in columns})

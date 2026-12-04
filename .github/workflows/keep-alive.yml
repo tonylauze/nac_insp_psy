@@ -1,0 +1,36 @@
+# Visite automatique de l'application pour éviter sa mise en veille
+# (Streamlit Community Cloud la met en veille après 12 heures sans visite).
+# Lancement manuel possible depuis l'onglet « Actions » du dépôt : « Run workflow ».
+# Attention : GitHub désactive les tâches planifiées d'un dépôt public après
+# 60 jours sans activité ; il suffit alors de la réactiver dans l'onglet « Actions ».
+name: Garder l'application éveillée
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"  # Toutes les 6 heures (heure UTC).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: true
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer le navigateur
+        run: |
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+      - name: Visiter l'application
+        env:
+          APP_URL: https://nacinsppsy-zkfqmc9gx5jhqrkag7pvbt.streamlit.app/
+        run: python .github/scripts/keep_alive.py
