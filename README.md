@@ -3,18 +3,18 @@
 Application Streamlit qui projette, pour les **101 départements français** (métropole et cinq DROM) et jusqu'en **2070** :
 
 1. **l'offre** : le nombre de psychiatres, leur répartition entre salariés et libéraux, et l'effet de politiques publiques (places de formation, arrivées de diplômés à l'étranger) ;
-2. **la demande** : le nombre de personnes présentant un besoin potentiel de soins en santé mentale, à partir des projections de population Insee et de prévalences publiées ;
+2. **le besoin** : le nombre de personnes présentant un besoin potentiel de soins en santé mentale, à partir des projections de population Insee et de prévalences publiées ;
 3. **leur rapprochement** : la capacité théorique de soins de l'offre, le besoin en actes et l'effectif cible de psychiatres qui en découle.
 
 Tout est calculé **en mémoire**, pour chaque session utilisateur, à partir des fichiers versionnés dans le dépôt. Aucun résultat ni paramètre n'est écrit sur le serveur.
 
 ```text
  RPPS 2012–2026 ──┐                                   Omphale Insee ──┐
- DREES ProMédI ───┼─► Référence d'offre ─► Modulations    Prévalences ──┼─► Demande de soins
+ DREES ProMédI ───┼─► Référence d'offre ─► Modulations    Prévalences ──┼─► Besoin de soins
                   │   (raccord RPPS/DREES)   (scénario)    Politiques ───┘   (personnes avec besoin)
                   │                              │                                 │
                   │                              ▼                                 ▼
-                  └──────────────────────► Offre projetée ──► Rapprochement offre / demande
+                  └──────────────────────► Offre projetée ──► Rapprochement offre / besoin
                                           (effectifs, statuts)  (actes, effectif cible, soldes)
 ```
 
@@ -31,7 +31,7 @@ streamlit run app.py
 
 Dépendances (`requirements.txt`) : `streamlit`, `plotly`, `pandas`, `numpy`, `openpyxl`. Sur Streamlit Cloud, committer `requirements.txt` suffit à installer les dépendances. Si `openpyxl` manque, l'application affiche un message explicite au lieu de planter.
 
-Le premier calcul prend quelques secondes. Les tables lues dans les classeurs Excel sont enregistrées dans le dossier `cache/` (module `fast_cache.py`), ce qui évite environ une minute de lecture au démarrage. Chaque fichier du cache est associé à une empreinte des fichiers sources et du code de lecture : si l'un d'eux change, le cache est ignoré et les classeurs sont relus normalement. Pour régénérer le cache après une modification des données, supprimer le dossier `cache/`, lancer l'application une fois en local, puis committer le dossier.
+Le premier calcul prend quelques secondes. Les tables lues dans les classeurs Excel sont enregistrées dans le dossier `cache/` (module `fast_cache.py`), ce qui évite environ une minute de lecture au démarrage. Chaque fichier du cache est associé à une empreinte des fichiers sources et du code de lecture : si l'un d'eux change, le cache est ignoré et les classeurs sont relus normalement. Pour régénérer le cache après une modification des données, supprimer le dossier `cache/`, lancer l'application une fois en local, puis committer le dossier. Le fichier `.streamlit/config.toml` impose le thème clair : le mode sombre, qui dégradait l'affichage, n'est plus proposé.
 
 Streamlit Community Cloud met l'application en veille après 12 heures sans visite. Le workflow `.github/workflows/keep-alive.yml` la visite toutes les 6 heures avec un navigateur sans interface (script `.github/scripts/keep_alive.py`) et la réveille si besoin. Il peut aussi être lancé à la main depuis l'onglet « Actions » du dépôt. GitHub désactive les tâches planifiées d'un dépôt public après 60 jours sans activité : il faut alors la réactiver dans ce même onglet.
 
@@ -44,13 +44,13 @@ La carte charge le fond de plan [france-geojson](https://github.com/gregoiredavi
 | `app.py` | Toute l'application : lecture des sources, moteur d'offre, rapprochement, interface | Oui |
 | `Médecins RPPS 2012-2026.xlsx` | Effectifs observés de psychiatres par département et mode d'exercice, matrice lieu de diplôme → région d'exercice, qualifications de pédopsychiatrie | Oui |
 | `DREES_projections_medecins_2026.xlsx` | Projections DREES (modèle ProMédI) des médecins actifs et des étudiants de troisième cycle, quatre scénarios | Oui |
-| `demand_projection/` | Module de projection de la demande (`run.py`, `outcomes.py`) | Pour la demande et le rapprochement |
-| `dataDemand/` | Onze classeurs Insee Omphale 2022, `prevalence_parameters.csv`, `need_scenarios.csv` ; voir [dataDemand/README.md](dataDemand/README.md) | Pour la demande et le rapprochement |
-| `tests/` | Tests unitaires du module de demande | Non |
+| `demand_projection/` | Module de projection du besoin (`run.py`, `outcomes.py`) | Pour le besoin et le rapprochement |
+| `dataDemand/` | Onze classeurs Insee Omphale 2022, `prevalence_parameters.csv`, `need_scenarios.csv` ; voir [dataDemand/README.md](dataDemand/README.md) | Pour le besoin et le rapprochement |
+| `tests/` | Tests unitaires du module du besoin | Non |
 
 Les chemins des deux classeurs sont fixés par les constantes `RPPS_PATH` et `DREES_PATH` en tête d'`app.py`. Un pointeur Git LFS non résolu n'est pas un classeur : les vrais octets Excel doivent être présents.
 
-Sans `demand_projection/` ou `dataDemand/`, l'offre reste entièrement disponible ; les onglets de demande et de rapprochement affichent un message.
+Sans `demand_projection/` ou `dataDemand/`, l'offre reste entièrement disponible ; les onglets du besoin et du rapprochement affichent un message.
 
 Deux fichiers **facultatifs** peuvent être chargés depuis la page Scénarios (ou déposés localement) :
 
@@ -230,7 +230,7 @@ Les parts restent entre 0 et 100 % et les deux groupes reconstituent toujours le
 
 ### 4.9 Périmètre adulte (exclusion des pédopsychiatres)
 
-Option du scénario, désactivée par défaut. Elle retire de l'offre la part nationale des psychiatres qualifiés en psychiatrie de l'enfant et de l'adolescent (onglet `Effectifs par spécialités` du RPPS) : **4,15 % en 2026** (673 sur 16 199). Le taux observé de chaque année s'applique à l'historique, celui de 2026 est maintenu en projection, uniformément dans tous les départements et statuts. La demande des moins de 18 ans est alors également exclue.
+Option du scénario, désactivée par défaut. Elle retire de l'offre la part nationale des psychiatres qualifiés en psychiatrie de l'enfant et de l'adolescent (onglet `Effectifs par spécialités` du RPPS) : **4,15 % en 2026** (673 sur 16 199). Le taux observé de chaque année s'applique à l'historique, celui de 2026 est maintenu en projection, uniformément dans tous les départements et statuts. Le besoin des moins de 18 ans est alors également exclu.
 
 ### 4.10 Tableau de résultats
 
@@ -246,9 +246,9 @@ Le moteur produit un DataFrame public de cinq colonnes, dans cet ordre :
 
 Soit 101 départements × 59 années × 4 scénarios × 4 indicateurs = **95 344 lignes**. Les observations sont répétées à l'identique dans chaque scénario DREES. Les variables de calibration et la décomposition par effet restent dans des tables internes.
 
-## 5. Demande de soins
+## 5. Besoin de soins
 
-La demande est calculée par le module `demand_projection/`, qui n'utilise aucune donnée de recours aux soins (SNDS, PMSI…). La méthode et les sources sont détaillées dans [dataDemand/README.md](dataDemand/README.md).
+Le besoin est calculé par le module `demand_projection/`, qui n'utilise aucune donnée de recours aux soins (SNDS, PMSI…). La méthode et les sources sont détaillées dans [dataDemand/README.md](dataDemand/README.md).
 
 ```text
 Personnes_avec_besoin[d,t] = Population_du_champ[d,t] × Prévalence × Multiplicateur_besoin[t] × Multiplicateur_territorial[d]
@@ -273,9 +273,9 @@ progression[t]   = min(1, (t − début + 1) / montée)   pendant la période, 0
 
 Les effets de politiques simultanées se multiplient sur les âges communs (−10 % puis −15 % donnent −23,5 %). Les populations sont découpées aux frontières d'âge des politiques avant agrégation. Une politique visant des âges sans prévalence disponible (12–17 ans, 80 ans et plus…) n'a pas d'effet sur ces âges, et l'interface le signale. Deux règles portant le même nom ne peuvent pas se recouvrir. Les modèles proposés (prévention de l'anxiété à l'école, de la dépression des jeunes adultes, des troubles de l'enfant) sont des **illustrations**, pas des effets évalués.
 
-La demande est mise en cache selon la date et la taille des fichiers sources ; elle est recalculée seulement si ceux-ci, les politiques ou le périmètre changent.
+Le besoin est mis en cache selon la date et la taille des fichiers sources ; il est recalculé seulement si ceux-ci, les politiques ou le périmètre changent.
 
-## 6. Rapprochement offre / demande
+## 6. Rapprochement offre / besoin
 
 ### 6.1 Actes disponibles et actes nécessaires
 
@@ -340,11 +340,11 @@ Avec ces valeurs, l'effectif français de 2026 (16 198) est inférieur à la cib
 
 **Projection d'activité externe.** Un CSV avec `annee` et soit `actes_liberal` + `actes_salarie`, soit `actes_par_psychiatre` (colonnes `dep` et `scenario` facultatives) remplace l'activité initiale, le ratio salarié et la croissance. Il doit couvrir toute la période du rapprochement.
 
-Le rapprochement porte sur les années communes à l'offre et à la demande à partir de 2026. Toute demande ou population manquante produit un message explicite : aucun zéro, report ou interpolation n'est substitué.
+Le rapprochement porte sur les années communes à l'offre et au besoin à partir de 2026. Tout besoin ou population manquants produit un message explicite : aucun zéro, report ou interpolation n'est substitué.
 
 ## 7. Scénarios
 
-Un scénario regroupe **tous** les paramètres : offre (sections 4.3 à 4.9), politiques de demande (section 5) et rapprochement (section 6.4). Il ne contient aucun résultat.
+Un scénario regroupe **tous** les paramètres : offre (sections 4.3 à 4.9), politiques de prévention (section 5) et rapprochement (section 6.4). Il ne contient aucun résultat.
 
 ### Scénarios prédéfinis
 
@@ -373,10 +373,10 @@ Le scénario de prévention ne modifie pas l'offre ; il réduit le besoin, donc 
 La page Scénarios propose trois modes :
 
 - **Scénarios prédéfinis** : « Appliquer » l'active, « Personnaliser » le copie dans l'éditeur, « Exporter » télécharge ses paramètres.
-- **Créer un scénario** : éditeur en quatre onglets (Paramètres structurels, Politiques publiques, Politiques de demande, Offre / demande). Les écarts au scénario Base s'affichent en bas de page. Un bouton copie la même hausse de places dans toutes les régions calibrées.
+- **Créer un scénario** : éditeur en quatre onglets (Paramètres structurels, Politiques publiques, Politiques de prévention, Offre / besoin). Les écarts au scénario Base s'affichent en bas de page. Un bouton copie la même hausse de places dans toutes les régions calibrées.
 - **Importer un scénario** : charge un CSV exporté, affiche les valeurs et les éventuels avertissements, puis permet de l'appliquer ou de le modifier.
 
-Format d'export : CSV séparé par des points-virgules, encodé en UTF-8 avec BOM (lisible directement dans Excel), une ligne par paramètre, colonnes `scenario`, `bloc`, `parametre`, `libelle`, `valeur`. Les politiques de demande sont stockées en JSON dans la ligne `demande / politiques_json`. À l'import, les séparateurs `,` ou `;` et les décimales à virgule sont acceptés ; les paramètres absents prennent la valeur de Base ; les paramètres inconnus, répétés ou hors bornes sont refusés. Les anciens fichiers contenant la méthode « delta + retraites » sont convertis automatiquement avec un avertissement.
+Format d'export : CSV séparé par des points-virgules, encodé en UTF-8 avec BOM (lisible directement dans Excel), une ligne par paramètre, colonnes `scenario`, `bloc`, `parametre`, `libelle`, `valeur`. Les politiques de prévention sont stockées en JSON dans la ligne `demande / politiques_json` (nom interne conservé pour la compatibilité des fichiers déjà exportés). À l'import, les séparateurs `,` ou `;` et les décimales à virgule sont acceptés ; les paramètres absents prennent la valeur de Base ; les paramètres inconnus, répétés ou hors bornes sont refusés. Les anciens fichiers contenant la méthode « delta + retraites » sont convertis automatiquement avec un avertissement.
 
 Les fichiers facultatifs de population et d'activité ne font pas partie de l'export : ils s'appliquent à tous les scénarios de la session.
 
@@ -384,9 +384,9 @@ Les fichiers facultatifs de population et d'activité ne font pas partie de l'ex
 
 L'en-tête rappelle le scénario actif (détail des paramètres au clic) et donne un lien vers la page Scénarios. Sept onglets suivent.
 
-**Carte et indicateurs.** Sous la carte : thème (Offre, Demande, Offre / demande), indicateur, projection DREES et année. Deux vues :
+**Carte et indicateurs.** Sous la carte : thème (Offre, Besoin, Offre / besoin), indicateur, projection DREES et année. Deux vues :
 
-- *Carte interactive* (Leaflet) : zoom, recherche de département, raccourcis vers les DROM, et une fiche par département à trois onglets (Offre, Demande, Offre-demande) au survol ou au clic ;
+- *Carte interactive* (Leaflet) : zoom, recherche de département, raccourcis vers les DROM, et une fiche par département à trois onglets (Offre, Besoin, Offre-besoin) au survol ou au clic ;
 - *Vue d'ensemble* (Plotly) : carte statique avec encarts ultramarins.
 
 Échelles de couleur, fixes d'une année à l'autre : 2e et 98e centiles de toutes les années et projections DREES pour les niveaux ; 0–100 % pour la part salariée ; échelle rouge/vert symétrique autour de zéro (98e centile des valeurs absolues) pour les soldes ; blanc à 100 % pour la couverture. Gris signifie donnée indisponible, jamais zéro. Un tableau donne les valeurs de tous les départements, et un volet « Explorer un département » montre la fiche détaillée et l'évolution de l'effectif face à la cible.
@@ -397,9 +397,9 @@ L'en-tête rappelle le scénario actif (détail des paramètres au clic) et donn
 
 **Internat national.** Série des postes non pourvus, sa projection, le coefficient de remplissage et le tableau des flux avant et après correction par année d'arrivée.
 
-**Demande de soins.** Exploration de la demande avec ses propres filtres (scénario Insee, scénario de besoin, indicateur, départements), indépendants de ceux du scénario actif ; export CSV.
+**Besoin de soins.** Exploration du besoin avec ses propres filtres (scénario Insee, scénario de besoin, indicateur, départements), indépendants de ceux du scénario actif ; export CSV.
 
-**Offre / demande.** Paramètres validés, courbes de l'effectif cible, du solde de psychiatres, de la couverture ou du solde d'actes, totaux et export CSV du rapprochement annuel.
+**Offre / besoin.** Paramètres validés, courbes de l'effectif cible, du solde de psychiatres, de la couverture ou du solde d'actes, totaux et export CSV du rapprochement annuel.
 
 **Calibration et hypothèses.** Formules, sources, tableau de l'effet de +1 % de places par région de formation, conventions de champ.
 
@@ -410,7 +410,7 @@ L'en-tête rappelle le scénario actif (détail des paramètres au clic) et donn
 - `load_reference` (cache `st.cache_data`, en mémoire seulement) lit les classeurs et construit la référence non modulée et le contexte de calibration. Sa clé est une empreinte SHA-256 des deux classeurs et d'`app.py` : modifier une source invalide le cache et ramène les sessions au scénario Base.
 - `ensure_projections` applique le scénario actif. Le résultat est stocké dans `st.session_state.psy_projection`, propre à la session, et recalculé uniquement si le scénario ou les sources changent. Chaque calcul repart de la référence non modulée : appliquer deux fois le même scénario ne cumule rien.
 - `ensure_matching` fait de même pour le rapprochement (`st.session_state.psy_matching`).
-- `demand_outcomes` met en cache la demande selon les fichiers sources, les politiques et le périmètre.
+- `demand_outcomes` met en cache le besoin selon les fichiers sources, les politiques et le périmètre.
 
 ### Principales fonctions
 
@@ -426,7 +426,7 @@ L'en-tête rappelle le scénario actif (détail des paramètres au clic) et donn
 | `foreign_reference_flows`, `prepare_arrivals`, `accumulate_arrivals` | Flux étrangers et cohortes de formation, routés puis cumulés |
 | `modulation_registry`, `apply_modulations` | Liste ordonnée des modulations et moteur avec contrôles d'invariants |
 | `to_projections_frame` | Tableau public à cinq colonnes |
-| `project_policy_demand`, `compute_demand_summary` | Demande avec politiques de prévention |
+| `project_policy_demand`, `compute_demand_summary` | Besoin avec politiques de prévention |
 | `compute_supply_demand`, `add_psychiatrist_targets` | Rapprochement et effectif cible |
 | `predefined_scenarios`, `scenario_csv`, `parse_scenario_file` | Scénarios prédéfinis, export, import |
 | `render_projections_page`, `render_scenarios_page`, `render_tutorial_page`, `main` | Interface |
@@ -445,7 +445,7 @@ Ces projections sont des **scénarios exploratoires**, sans intervalle d'incerti
 - **Approximations de flux** : le flux de nouveaux diplômés est approché par le stock d'étudiants divisé par cinq ; le flux étranger est une variation nette de stock, pas des entrées brutes.
 - **Hypothèses figées** : matrice diplôme → exercice et parts départementales intra-régionales de 2026 ; part de pédopsychiatres uniforme ; même mix de statuts pour les nouvelles cohortes.
 - **Champs différents** : RPPS tous âges contre DREES 70 ans ou moins.
-- **Demande** : besoin potentiel, pas recours observé ; âges non couverts (moins de 6 ans, 12–17 ans, 80 ans et plus) ; recouvrement dépression/anxiété ignoré dans le cumul ; prévalence nationale Enabee appliquée aux DROM.
+- **Besoin** : besoin potentiel, pas recours observé ; âges non couverts (moins de 6 ans, 12–17 ans, 80 ans et plus) ; recouvrement dépression/anxiété ignoré dans le cumul ; prévalence nationale Enabee appliquée aux DROM.
 - **Rapprochement** : la couverture cible, les actes par personne et la part mobilisable sont des hypothèses de scénario à calibrer ; l'activité est exprimée en équivalents de consultation.
 
 ## 11. Tests
@@ -454,4 +454,4 @@ Ces projections sont des **scénarios exploratoires**, sans intervalle d'incerti
 python -m pytest tests
 ```
 
-Les tests actuels couvrent le module de demande (`demand_projection/`). Le moteur d'offre et le rapprochement d'`app.py` n'ont pas encore de tests automatisés.
+Les tests actuels couvrent le module du besoin (`demand_projection/`). Le moteur d'offre et le rapprochement d'`app.py` n'ont pas encore de tests automatisés.

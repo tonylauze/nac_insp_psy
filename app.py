@@ -43,7 +43,7 @@ aucune correction automatique de la référence DREES à 0 % de hausse.
 
 Extension : ajouter une fonction et une entrée à modulation_registry, dans ce fichier.
 Les formules utilisées sont décrites dans l'onglet Calibration et hypothèses.
-La demande nécessite demand_projection/run.py, outcomes.py et les CSV de dataDemand/.
+Le besoin nécessite demand_projection/run.py, outcomes.py et les CSV de dataDemand/.
 Seuls les classeurs Insee présents sont utilisés ; un scénario démographique suffit.
 """
 from dataclasses import dataclass
@@ -990,8 +990,8 @@ def modulation_registry(context):
     )
     return (
         Modulation("perimetre", "Périmètre de soins",
-                   "Le retrait des pédopsychiatres applique la même part nationale à chaque département et statut. La demande des moins de 18 ans est également exclue.",
-                   (Control("exclure_pedopsychiatres", "Exclure les pédopsychiatres et la demande des moins de 18 ans", "checkbox", False),), calibration_only),
+                   "Le retrait des pédopsychiatres applique la même part nationale à chaque département et statut. Le besoin des moins de 18 ans est également exclu.",
+                   (Control("exclure_pedopsychiatres", "Exclure les pédopsychiatres et le besoin des moins de 18 ans", "checkbox", False),), calibration_only),
         Modulation("mobilite", "Correspondance diplôme → exercice",
                    f"Parts régionales fixes observées en {context['anchor']}, puis parts départementales fixes. Les nouveaux diplômés français sont calibrés par les stocks d'internes DREES divisés par cinq. Aucun taux de retraite n'intervient.",
                    (Control("debut", "Première année pour la tendance des effectifs diplômés à l'étranger", "number",
@@ -1331,10 +1331,10 @@ def project_policy_demand(population, years, scenario, parameters, scenarios, mo
 
 # ---------- Scénarios : définition, prédéfinis, export et import ----------
 # Un scénario regroupe tous les paramètres structurels et de politiques publiques :
-#   {"nom", "origine", "offre": paramètres des modulations, "rapprochement": paramètres offre/demande}
+#   {"nom", "origine", "offre": paramètres des modulations, "rapprochement": paramètres offre/besoin}
 # Il ne contient aucun résultat : les projections sont recalculées à son application.
 MATCH_BLOCK = "rapprochement"
-MATCH_BLOCK_LABEL = "Rapprochement offre / demande"
+MATCH_BLOCK_LABEL = "Rapprochement offre / besoin"
 MATCH_CHOICES = (("demographic_scenario", "Scénario démographique Insee"),
                  ("need_scenario", "Scénario de besoin"),
                  ("need_indicator", "Besoin de référence"))
@@ -1352,20 +1352,20 @@ MATCH_CONTROLS = (
 # Regroupement des modulations sur la page Scénarios.
 SCENARIO_GROUPS = (("Paramètres structurels", ("perimetre", "dynamique", "internat", "mobilite")),
                    ("Politiques publiques", ("formation", "immigration")),
-                   ("Politiques de demande", ("politiques",)),
-                   ("Offre / demande", (MATCH_BLOCK,)))
+                   ("Politiques de prévention", ("politiques",)),
+                   ("Offre / besoin", (MATCH_BLOCK,)))
 SCENARIO_COLUMNS = ["scenario", "bloc", "parametre", "libelle", "valeur"]
 MODE_PREDEFINED, MODE_CREATE, MODE_IMPORT = "Scénarios prédéfinis", "Créer un scénario", "Importer un scénario"
 TRUE_WORDS, FALSE_WORDS = {"oui", "vrai", "true", "1"}, {"non", "faux", "false", "0"}
 
 
 def matching_choices(demand):
-    """Options des listes du rapprochement, lues dans la demande (None si indisponible)."""
+    """Options des listes du rapprochement, lues dans les données de besoin (None si indisponible)."""
     if demand is None or demand.empty:
         return None, {}
     required = {"indicator", "label", "demographic_scenario", "need_scenario"}
     if not required <= set(demand):
-        raise ValueError("Colonnes de scénarios ou de référentiel absentes de la demande.")
+        raise ValueError("Colonnes de scénarios ou de référentiel absentes des données de besoin.")
     indicators = sorted(demand.indicator.unique())
     labels = demand.drop_duplicates("indicator").set_index("indicator").label.to_dict()
     return {"demographic_scenario": sorted(demand.demographic_scenario.unique()),
@@ -1424,7 +1424,7 @@ def predefined_scenarios(registry, context, match_values):
 
 
 def complete_matching(scenario, defaults):
-    """Compléter les listes offre/demande d'un scénario créé sans données de demande."""
+    """Compléter les listes offre/besoin d'un scénario créé sans données de besoin."""
     result = deepcopy(scenario)
     for key, value in MATCH_DEFAULTS.items():
         result["rapprochement"].setdefault(key, value)
@@ -1460,7 +1460,7 @@ def scenario_rows(scenario, registry):
         rows.append({"bloc": MATCH_BLOCK, "parametre": key, "libelle": f"{MATCH_BLOCK_LABEL} — {label}", "valeur": match.get(key)})
     for key, label, *_ in MATCH_CONTROLS:
         rows.append({"bloc": MATCH_BLOCK, "parametre": key, "libelle": f"{MATCH_BLOCK_LABEL} — {label}", "valeur": match[key]})
-    rows.append({"bloc": "demande", "parametre": "politiques_json", "libelle": "Politiques nationales de demande",
+    rows.append({"bloc": "demande", "parametre": "politiques_json", "libelle": "Politiques nationales de prévention",
                  "valeur": json.dumps(scenario.get("politiques", []), ensure_ascii=False, sort_keys=True)})
     return rows
 
@@ -1623,10 +1623,10 @@ def scenario_highlights(scenario, context, labels):
                  if hausse else "Diplômés à l'étranger : aucun ajout (référence DREES)")
     lines.append("Périmètre : " + ("adultes, pédopsychiatres retirés" if offre["perimetre"]["exclure_pedopsychiatres"] else "adultes et enfants couverts"))
     lines.append("Internat : " + offre["internat"]["methode"])
-    lines.append(f"Politiques de demande actives : {sum(p['active'] for p in scenario.get('politiques', []))}")
+    lines.append(f"Politiques de prévention actives : {sum(p['active'] for p in scenario.get('politiques', []))}")
     match = scenario["rapprochement"]
     if match.get("need_indicator"):
-        lines.append(f"Offre / demande : {labels.get(match['need_indicator'], match['need_indicator'])}, Insee "
+        lines.append(f"Offre / besoin : {labels.get(match['need_indicator'], match['need_indicator'])}, Insee "
                      f"{match['demographic_scenario']}, besoin {match['need_scenario']}, couverture "
                      f"{display_value(match['couverture'])} %")
     return lines
@@ -1814,7 +1814,7 @@ def render_policy_editor(context):
 
 def render_matching_editor(choices, labels, has_activity):
     if choices is None:
-        st.info("Les données de demande sont indisponibles : seuls les paramètres d'activité sont enregistrés. "
+        st.info("Les données de besoin sont indisponibles : seuls les paramètres d'activité sont enregistrés. "
                 "Le rapprochement sera calculé lorsque demand_projection/ et dataDemand/ seront présents.")
     draft = st.session_state.scenario_draft["rapprochement"]
     with st.container(border=True):
@@ -1976,7 +1976,7 @@ def vacancy_figure(curve, calibration):
 
 
 def insee_total_population(population, years, scenario):
-    """Total tous âges, sans modifier les modules de demande ni sommer leurs indicateurs."""
+    """Total tous âges, sans modifier les modules du besoin ni sommer leurs indicateurs."""
     from demand_projection.run import parse_age_band
 
     keys = ["ZONE", "SEXE", "TRAGE"]
@@ -2019,7 +2019,7 @@ def join_demand_population(demand, population):
     invalid = ~np.isfinite(result.population_total) | (result.population_total <= 0)
     if invalid.any():
         examples = result.loc[invalid, keys].drop_duplicates().head(4).to_dict("records")
-        raise ValueError(f"Population totale Insee absente ou invalide pour la demande : {examples}.")
+        raise ValueError(f"Population totale Insee absente ou invalide pour le besoin : {examples}.")
     return result
 
 
@@ -2083,14 +2083,14 @@ def render_demand_tab(demand=None, error=None, policies=None, exclude_children=F
     """Display demand outcomes with filters independent of the supply scenario."""
     st.write("Projection démographique-épidémiologique indépendante de la projection des effectifs de psychiatres.")
     if error:
-        st.error(f"Demande de soins indisponible : {error}")
+        st.error(f"Besoin de soins indisponible : {error}")
         return
     if demand is None:
         try:
-            with st.spinner("Chargement des projections de demande…"):
+            with st.spinner("Chargement des projections du besoin…"):
                 demand = demand_outcomes()
         except (OSError, ValueError, KeyError, ImportError) as exc:
-            st.error(f"Demande de soins indisponible : {exc}")
+            st.error(f"Besoin de soins indisponible : {exc}")
             return
     st.caption("Périmètre : adultes uniquement." if exclude_children else "Périmètre : adultes 18–79 ans et enfants 6–11 ans, selon l'indicateur.")
     if any(p["active"] for p in policies or []):
@@ -2145,8 +2145,8 @@ def render_demand_tab(demand=None, error=None, policies=None, exclude_children=F
     if "persons_without_policy" in filtered_demand:
         last = filtered_demand[filtered_demand.year == last_demand_year]
         st.caption(f"En {last_demand_year}, avant politiques : {last.persons_without_policy.sum():,.0f} personnes ; réduction simulée : {last.persons_avoided.sum():,.0f} personnes.")
-        st.download_button("Exporter la demande annuelle de ce scénario", filtered_demand.to_csv(index=False).encode("utf-8-sig"),
-                           "demande_annuelle.csv", "text/csv", key="export_demand_results")
+        st.download_button("Exporter le besoin annuel de ce scénario", filtered_demand.to_csv(index=False).encode("utf-8-sig"),
+                           "besoin_annuel.csv", "text/csv", key="export_demand_results")
     if selected_demand.empty:
         st.info("Sélectionnez au moins un département pour afficher les résultats.")
     else:
@@ -2220,7 +2220,7 @@ def prepare_total_population(frame, baseline, demographic_scenario, explicit_tot
         candidates += ("population",)
     column = next((c for c in candidates if c in frame), None)
     if column is None:
-        raise ValueError("Population totale tous âges absente. Ajouter population_total aux résultats de demande, ou fournir population_totale.csv. La population à risque ne peut pas servir de dénominateur par habitant.")
+        raise ValueError("Population totale tous âges absente. Ajouter population_total aux résultats du besoin, ou fournir population_totale.csv. La population à risque ne peut pas servir de dénominateur par habitant.")
     selected = frame.copy()
     if "demographic_scenario" not in selected:
         raise ValueError("Le fichier de population totale doit préciser demographic_scenario pour éviter un mélange de scénarios Insee.")
@@ -2245,7 +2245,7 @@ def validate_match_parameters(parameters):
     for name, (lo, hi) in limits.items():
         value = parameters.get(name, MATCH_DEFAULTS[name])
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not np.isfinite(value) or not lo <= value <= hi:
-            raise ValueError(f"Paramètre offre/demande invalide : {name}.")
+            raise ValueError(f"Paramètre offre/besoin invalide : {name}.")
 
 
 def compute_supply_demand(panel, demand, population, parameters, baseline, anchor, activity=None):
@@ -2253,16 +2253,16 @@ def compute_supply_demand(panel, demand, population, parameters, baseline, ancho
     validate_match_parameters(parameters)
     required = {"demographic_scenario", "need_scenario", "indicator", "persons_with_need"}
     if not required <= set(demand.columns):
-        raise ValueError("Résultats de demande incomplets : " + ", ".join(sorted(required - set(demand.columns))))
+        raise ValueError("Résultats du besoin incomplets : " + ", ".join(sorted(required - set(demand.columns))))
     need = demand[(demand.demographic_scenario == parameters["demographic_scenario"])
                   & (demand.need_scenario == parameters["need_scenario"])
                   & (demand.indicator == parameters["need_indicator"])].copy()
     if need.empty:
-        raise ValueError("Aucune demande pour le référentiel et les scénarios validés.")
+        raise ValueError("Aucun résultat de besoin pour le référentiel et les scénarios validés.")
     need["dep"], need["annee"] = match_department_codes(need, baseline), match_years(need)
     need = need[need.dep.isin(baseline.dep)]
     if need.empty or need.duplicated(["dep", "annee"]).any():
-        raise ValueError("Demande départementale absente ou dupliquée ; sélectionner un seul indicateur de besoin.")
+        raise ValueError("Besoin départemental absent ou dupliqué ; sélectionner un seul indicateur de besoin.")
     need["persons_with_need"] = pd.to_numeric(need.persons_with_need, errors="coerce")
     if not np.isfinite(need.persons_with_need).all() or (need.persons_with_need < 0).any():
         raise ValueError("Nombre de personnes avec besoin négatif ou manquant.")
@@ -2272,7 +2272,7 @@ def compute_supply_demand(panel, demand, population, parameters, baseline, ancho
     end = min(int(panel.annee.max()), int(need.annee.max()))
     result = panel[panel.annee.between(start, end)].copy()
     if result.empty:
-        raise ValueError("Aucune année commune entre l'offre et la demande à partir de l'ancrage.")
+        raise ValueError("Aucune année commune entre l'offre et le besoin à partir de l'ancrage.")
     if result.duplicated(["dep", "annee", "scenario"]).any():
         raise ValueError("Offre dupliquée avant le rapprochement.")
     result = result.merge(need[["dep", "annee", "persons_with_need"]], on=["dep", "annee"], how="left", validate="many_to_one")
@@ -2280,7 +2280,7 @@ def compute_supply_demand(panel, demand, population, parameters, baseline, ancho
     missing = result[["persons_with_need", "population_total"]].isna().any(axis=1)
     if missing.any():
         examples = result.loc[missing, ["dep", "annee"]].drop_duplicates().head(4).to_dict("records")
-        raise ValueError(f"Demande ou population manquante sur la période commune : {examples}. Aucun zéro ni report d'année n'est substitué.")
+        raise ValueError(f"Besoin ou population manquants sur la période commune : {examples}. Aucun zéro ni report d'année n'est substitué.")
     if (result.persons_with_need > result.population_total + 1e-8).any():
         raise ValueError("Le besoin sélectionné dépasse la population totale ; vérifier le champ ou les doubles comptes.")
     if activity is None:
@@ -2319,7 +2319,7 @@ def compute_supply_demand(panel, demand, population, parameters, baseline, ancho
     result["solde_actes_habitant"] = result.solde_actes / result.population_total
     numeric = list(ACTIVITY_INDICATORS) + ["actes_totaux", "solde_actes"]
     if not np.isfinite(result[numeric]).all().all():
-        raise ValueError("Résultat offre/demande non fini.")
+        raise ValueError("Résultat offre/besoin non fini.")
     return add_psychiatrist_targets(result, parameters, baseline)
 
 
@@ -2494,7 +2494,7 @@ def map_card_html(row, parameters=None, label="", value_label="", value=np.nan, 
         metric("capacite_mobilisable_par_psychiatre", "Actes mobilisables / psychiatre", 1)])
     tabs = "".join(f'<button type="button" role="tab" id="tab-{key}" aria-controls="panel-{key}" '
                    f'aria-selected="{str(i == 0).lower()}" tabindex="{0 if i == 0 else -1}" data-tab="{key}">{title}</button>'
-                   for i, (key, title) in enumerate((("supply", "Offre"), ("demand", "Demande"), ("match", "Offre-demande"))))
+                   for i, (key, title) in enumerate((("supply", "Offre"), ("demand", "Besoin"), ("match", "Offre-besoin"))))
     panels = "".join(f'<div role="tabpanel" id="panel-{key}" aria-labelledby="tab-{key}" '
                      f'{"hidden" if key != "supply" else ""}><div class="metric-grid">{body}</div></div>'
                      for key, body in (("supply", supply), ("demand", demand), ("match", comparison)))
@@ -2535,7 +2535,7 @@ def match_projections_frame(detail):
 
 
 OPTIONAL_FILES = {
-    "population": ("Population totale tous âges (CSV, si absente des données de demande)", TOTAL_POPULATION_PATH),
+    "population": ("Population totale tous âges (CSV, si absente des données de besoin)", TOTAL_POPULATION_PATH),
     "activity": ("Projection d’actes par psychiatre (CSV, facultatif)", ACTIVITY_PROJECTION_PATH),
 }
 
@@ -2649,13 +2649,13 @@ def render_match_tab(matching, error, scenario, year, names):
         st.write("Si aucun psychiatre n'est disponible, la cible reste calculable avec le mix de statuts observé à l'ancrage. Si la capacité mobilisable est nulle alors que le besoin est positif, la cible est signalée comme non calculable. Un besoin ciblé nul donne une cible nulle et aucun taux de couverture n'est calculé.")
         st.write("Productivité par statut × effectifs projetés = actes totaux. La part mobilisable limite l'offre au périmètre choisi. Personnes avec besoin × couverture cible × actes par personne = actes nécessaires. Les actes annuels ne sont pas cumulés entre années.")
         st.write("Les valeurs initiales de 8 actes, 25 % de couverture et 50 % d'offre mobilisable sont des hypothèses ajustables, pas un référentiel clinique validé. Les actes libéraux et salariés sont exprimés en équivalents de consultation ; l'hospitalisation et le travail en équipe ne sont pas directement comparables aux consultations facturées.")
-        st.write("La population totale tous âges est requise. La population à risque des 18–79 ans ou des 6–11 ans n'est jamais utilisée comme substitut. Le cumul adulte dépression/anxiété conserve l'hypothèse d'absence de recouvrement du modèle de demande.")
+        st.write("La population totale tous âges est requise. La population à risque des 18–79 ans ou des 6–11 ans n'est jamais utilisée comme substitut. Le cumul adulte dépression/anxiété conserve l'hypothèse d'absence de recouvrement du modèle de besoin.")
         for label, url in MATCH_SOURCES.items():
             st.markdown(f"[{label}]({url})")
 
 
 # ---------- Interface : navigation, Scénarios, Projections, Évaluation et Tutoriel ----------
-FAMILY_SUPPLY, FAMILY_DEMAND, FAMILY_MATCH = "Offre", "Demande", "Offre / demande"
+FAMILY_SUPPLY, FAMILY_DEMAND, FAMILY_MATCH = "Offre", "Besoin", "Offre / besoin"
 DEMAND_MEASURES = {"count": "personnes avec besoin potentiel", "rate": "pour 1 000 habitants"}
 SIDEBAR_WIDTH = 256  # Pixels : place pour les branches et les libellés.
 # La carte suit la hauteur de la fenêtre : espace libre sous l'en-tête et les onglets,
@@ -2914,10 +2914,10 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
             st.markdown("**Offre**")
             st.write("Combien de psychiatres sont projetés, où exercent-ils et quelle est leur répartition par statut ?")
         with b.container(border=True):
-            st.markdown("**Demande**")
+            st.markdown("**Besoin**")
             st.write("Combien de personnes pourraient être concernées par les besoins de soins retenus ?")
         with c.container(border=True):
-            st.markdown("**Offre / demande**")
+            st.markdown("**Offre / besoin**")
             st.write("Quelle capacité théorique de soins correspond à l'offre, et comment se situe-t-elle par rapport au besoin ciblé ?")
         st.info("Modifier un filtre d'affichage permet d'explorer le scénario actif. Pour changer les "
                 "hypothèses de calcul, passez par Scénarios puis cliquez sur Appliquer.")
@@ -2927,15 +2927,15 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
         st.table(pd.DataFrame([
             {"Choix": "Scénario de l'application", "Rôle": "Ensemble des paramètres d'offre, de politiques publiques et de rapprochement.",
              "Où le régler ?": "Page Scénarios → Appliquer"},
-            {"Choix": "Projection DREES", "Rôle": "Trajectoire de référence des effectifs de psychiatres. Elle ne change pas la demande.",
+            {"Choix": "Projection DREES", "Rôle": "Trajectoire de référence des effectifs de psychiatres. Elle ne change pas le besoin.",
              "Où le régler ?": "Projections → Carte et indicateurs, sous la carte"},
             {"Choix": "Scénario démographique Insee", "Rôle": "Évolution de la population utilisée pour calculer les besoins.",
-             "Où le régler ?": "Scénarios → Créer un scénario → Offre / demande"},
+             "Où le régler ?": "Scénarios → Créer un scénario → Offre / besoin"},
             {"Choix": "Scénario de besoin", "Rôle": "Évolution des prévalences : stable, besoin_haut ou besoin_bas.",
-             "Où le régler ?": "Scénarios → Créer un scénario → Offre / demande"},
+             "Où le régler ?": "Scénarios → Créer un scénario → Offre / besoin"},
         ]))
-        st.caption("Les choix Insee et de besoin de l'onglet Demande de soins sont des filtres d'exploration "
-                   "indépendants. Ils ne remplacent pas ceux du scénario actif utilisés sur la carte et dans Offre / demande.")
+        st.caption("Les choix Insee et de besoin de l'onglet Besoin de soins sont des filtres d'exploration "
+                   "indépendants. Ils ne remplacent pas ceux du scénario actif utilisés sur la carte et dans Offre / besoin.")
 
         with st.expander("1. Essayer un scénario prédéfini", expanded=True):
             st.write("Dans Scénarios prédéfinis, chaque carte décrit ce qui change par rapport à Base. "
@@ -2958,8 +2958,8 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
             st.table(pd.DataFrame([
                 {"Groupe": "Paramètres structurels", "Ce que vous réglez": "Périmètre avec ou sans pédopsychiatrie ; dynamiques départementales ; correction de l'internat (linéaire ou plateau) ; période de tendance des diplômés à l'étranger."},
                 {"Groupe": "Politiques publiques", "Ce que vous réglez": "Hausse des places par région, première rentrée et délai d'installation ; hausse supplémentaire des arrivées de diplômés à l'étranger et année de début."},
-                {"Groupe": "Politiques de demande", "Ce que vous réglez": "Trouble et âges ciblés, baisse relative de prévalence, début, fin et montée en charge de chaque politique nationale."},
-                {"Groupe": "Offre / demande", "Ce que vous réglez": "Scénarios Insee et de besoin, besoin de référence, activité par psychiatre, actes par personne, couverture cible, part mobilisable et marge de sensibilité."},
+                {"Groupe": "Politiques de prévention", "Ce que vous réglez": "Trouble et âges ciblés, baisse relative de prévalence, début, fin et montée en charge de chaque politique nationale."},
+                {"Groupe": "Offre / besoin", "Ce que vous réglez": "Scénarios Insee et de besoin, besoin de référence, activité par psychiatre, actes par personne, couverture cible, part mobilisable et marge de sensibilité."},
             ]))
             st.info("Un brouillon reste un brouillon jusqu'au clic sur Appliquer ce scénario. "
                     "Changer de page conserve le brouillon pendant la session, mais les projections utilisent le dernier scénario appliqué.")
@@ -2979,7 +2979,7 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
                 "- **Politiques simultanées** : leurs effets se multiplient sur les âges communs. "
                 "−10 % puis −15 % donnent −23,5 %. Sans données sur un âge ou un trouble, aucun effet n'est calculé."
             )
-            st.caption("Exclure les pédopsychiatres retire également la demande des moins de 18 ans. "
+            st.caption("Exclure les pédopsychiatres retire également le besoin des moins de 18 ans. "
                        "Un curseur régional désactivé indique une calibration indisponible pour ce lieu de formation.")
 
         with st.expander("4. Exporter, partager et retrouver un scénario"):
@@ -2988,7 +2988,7 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
             st.write("Pour le retrouver : Importer un scénario → charger le CSV → vérifier les valeurs et "
                      "les éventuels avertissements → Appliquer ce scénario, ou Modifier avant d'appliquer. "
                      "Les paramètres absents sont complétés à partir de Base ; les valeurs hors limites sont refusées.")
-            st.write("Le CSV contient les paramètres et les politiques de demande. Pour reproduire une vue, "
+            st.write("Le CSV contient les paramètres et les politiques de prévention. Pour reproduire une vue, "
                      "notez aussi la projection DREES, l'année, l'indicateur et les départements sélectionnés. "
                      "Les fichiers facultatifs de population et d'activité doivent être transmis séparément : "
                      "ils s'appliquent à tous les scénarios de la session.")
@@ -3001,7 +3001,7 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
                  "de vérifier les hypothèses utilisées à tout moment.")
         guides = (
             ("Carte et indicateurs",
-             "Choisissez le thème Offre, Demande ou Offre / demande, puis l'indicateur, la projection DREES et l'année sous la carte. Survolez un département pour consulter ses valeurs ; utilisez Valeurs par département pour lire le tableau.",
+             "Choisissez le thème Offre, Besoin ou Offre / besoin, puis l'indicateur, la projection DREES et l'année sous la carte. Survolez un département pour consulter ses valeurs ; utilisez Valeurs par département pour lire le tableau.",
              "La navigation cartographique propose Carte interactive et Vue d'ensemble. Vérifiez l'unité : effectif, pourcentage, personnes pour 1 000 habitants ou actes. Un solde négatif signale un écart à la cible ; la cible dépend des hypothèses de rapprochement."),
             ("Dynamiques départementales",
              "Sélectionnez les départements à comparer et, si utile, affichez la droite estimée sur les observations. Le tableau donne les pentes et le volet de décomposition détaille les effets dans l'année choisie.",
@@ -3012,10 +3012,10 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
             ("Internat national",
              "Examinez les postes non pourvus, leur prolongement selon la méthode choisie et les flux avant/après correction.",
              "La méthode, la période d'estimation et l'activation se règlent dans Scénarios → Paramètres structurels. Le décalage de cinq ans de cette correction est distinct du délai de formation réglé pour l'ouverture de places."),
-            ("Demande de soins",
+            ("Besoin de soins",
              "Explorez les scénarios démographiques, les scénarios de besoin, les indicateurs et les départements avec les filtres propres à cet onglet.",
-             "Ces filtres ne changent pas les choix validés pour la carte ou le rapprochement. Les politiques de demande du scénario actif s'appliquent. Les personnes concernées sont un besoin potentiel ; le cumul adulte dépression/anxiété suppose l'absence de recouvrement."),
-            ("Offre / demande",
+             "Ces filtres ne changent pas les choix validés pour la carte ou le rapprochement. Les politiques de prévention du scénario actif s'appliquent. Les personnes concernées sont un besoin potentiel ; le cumul adulte dépression/anxiété suppose l'absence de recouvrement."),
+            ("Offre / besoin",
              "Comparez les actes disponibles, les actes nécessaires, l'effectif cible et les manques départementaux. Sélectionnez les départements et la courbe à afficher ; exportez le rapprochement annuel si besoin.",
              "La cible dépend notamment de la couverture, des actes par personne et de l'activité mobilisable. La fourchette est une sensibilité à l'activité, pas un intervalle de confiance. Les surplus d'un département ne compensent pas automatiquement les manques d'un autre."),
             ("Calibration et hypothèses",
@@ -3035,10 +3035,10 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
 3. Lisez les trois statistiques nationales : psychiatres supplémentaires dans les départements initialement sous-dotés, psychiatres supplémentaires dans les autres départements et nombre de départements sortant du déficit.
 4. Recherchez les départements par leur nom ou leur code dans le filtre multisélection. Chaque département sélectionné apparaît sous forme de tag ; retirez tous les tags pour afficher tous les départements comparables. Le filtre ne change pas les statistiques nationales.
 5. Sur le graphique, chaque ligne correspond à un département, classé du plus déficitaire au plus excédentaire avant politiques. Le cercle creux représente le solde sans politiques et le cercle plein le solde avec politiques. À gauche de zéro, le solde est négatif (rouge) ; à droite, il est positif (vert). La ligne verticale à zéro représente la cible centrale ; un segment qui la franchit de gauche à droite indique une sortie du déficit. Survolez les points pour lire les valeurs précises. L'axe est linéaire et s'adapte aux départements affichés.
-6. Choisissez l'unité du graphique : nombre de psychiatres (solde brut), solde pour 100 000 habitants (solde brut × 100 000 / population totale projetée), ou solde annuel d'actes par habitant (indicateur déjà présent dans Projections → Offre / demande). Les deux simulations utilisent la même population. Le tri est recalculé dans l'unité choisie. Les statistiques nationales restent en effectifs bruts et le périmètre des départements comparables est inchangé.
+6. Choisissez l'unité du graphique : nombre de psychiatres (solde brut), solde pour 100 000 habitants (solde brut × 100 000 / population totale projetée), ou solde annuel d'actes par habitant (indicateur déjà présent dans Projections → Offre / besoin). Les deux simulations utilisent la même population. Le tri est recalculé dans l'unité choisie. Les statistiques nationales restent en effectifs bruts et le périmètre des départements comparables est inchangé.
 """)
         st.info("Avant et après désignent deux simulations de la même année, pas deux dates différentes. "
-                "La comparaison neutralise uniquement les hausses de places, les hausses de diplômés à l'étranger et les politiques nationales de demande. "
+                "La comparaison neutralise uniquement les hausses de places, les hausses de diplômés à l'étranger et les politiques nationales de prévention. "
                 "Les hypothèses DREES, Insee, de prévalence, de mobilité, d'internat, de périmètre et de rapprochement restent identiques.")
         st.caption("Les effectifs supplémentaires mesurent la variation simulée du nombre de praticiens. "
                    "Le gain de solde inclut aussi la réduction de la cible due notamment à la prévention. "
@@ -3059,8 +3059,8 @@ def render_tutorial_page(app, projections_page, scenarios_page, studies_page):
             "Comparez les valeurs et ouvrez la décomposition dans **Dynamiques départementales**.\n"
             f"5. Vérifiez une année avant **{first_arrival}** : l'ouverture de places n'y a pas encore d'effet. "
             "Observez ensuite la montée des effets après les premières installations.\n"
-            "6. Dans **Offre / demande**, examinez l'évolution de la cible et du manque en conservant "
-            "les mêmes hypothèses de demande et d'activité. Exportez les scénarios et les résultats utiles pour votre comparaison.\n"
+            "6. Dans **Offre / besoin**, examinez l'évolution de la cible et du manque en conservant "
+            "les mêmes hypothèses de besoin et d'activité. Exportez les scénarios et les résultats utiles pour votre comparaison.\n"
             "7. Ouvrez **Évaluation** : la comparaison avec et sans la hausse de places est calculée automatiquement, à hypothèses identiques."
         )
         st.info("Pour attribuer une différence à un levier, gardez les autres réglages identiques. "
@@ -3094,7 +3094,7 @@ def render_scenarios_page(app, projections_page):
         render_creation(app)
     else:
         render_import(app)
-    with st.expander("Données facultatives pour le rapprochement offre / demande"):
+    with st.expander("Données facultatives pour le rapprochement offre / besoin"):
         st.caption("Ces fichiers s'appliquent à tous les scénarios de la session et ne sont pas inclus dans l'export. "
                    "Une projection d'activité remplace les trois paramètres de productivité.")
         stored = st.session_state.get("optional_files", {})
@@ -3208,7 +3208,7 @@ def render_import(app):
 
 
 def demand_map_frame(demand, baseline, match):
-    """Demande du scénario actif, rapprochée des codes départementaux français."""
+    """Besoin du scénario actif, rapproché des codes départementaux français."""
     selected = demand[(demand.demographic_scenario == match["demographic_scenario"])
                       & (demand.need_scenario == match["need_scenario"])].copy()
     names = pd.DataFrame({"department": selected.department.unique()})
@@ -3253,7 +3253,7 @@ def render_map_tab(app, df, demand, demand_error, matching, matching_error, scen
                 rows = demand_rows
         drees_options = sorted(df.scenario.unique())
         drees = drees_col.selectbox("Projection DREES", drees_options, key="map_drees", disabled=family == FAMILY_DEMAND,
-                                    help="Scénario des projections DREES d'effectifs. Sans effet sur la demande.")
+                                    help="Scénario des projections DREES d'effectifs. Sans effet sur le besoin.")
         years = rows.annee if not rows.empty else df.annee
         lower, upper = int(years.min()), int(years.max())
         st.session_state.map_year = max(lower, min(upper, st.session_state.get("map_year", anchor)))
@@ -3312,9 +3312,9 @@ def render_map_tab(app, df, demand, demand_error, matching, matching_error, scen
             selected["fiche_carte"] = selected.dep.map(cards).fillna(selected.fiche_carte)
     with map_area:
         if family == FAMILY_DEMAND and demand is None:
-            st.warning(f"Demande de soins indisponible : {demand_error}" if demand_error else "Demande de soins indisponible.")
+            st.warning(f"Besoin de soins indisponible : {demand_error}" if demand_error else "Besoin de soins indisponible.")
         elif family == FAMILY_MATCH and selected.valeur.isna().all():
-            st.warning(matching_error or "Indicateur disponible uniquement sur la période commune à l'offre, à la demande et à la population totale.")
+            st.warning(matching_error or "Indicateur disponible uniquement sur la période commune à l'offre, au besoin et à la population totale.")
         render_choropleth(selected, scale_values, value_label, indicator)
     with st.expander(f"Valeurs par département en {year}"):
         if not selected.empty:
@@ -3329,7 +3329,7 @@ def render_map_tab(app, df, demand, demand_error, matching, matching_error, scen
         match = scenario["rapprochement"]
         st.caption(f"Personnes avec besoin potentiel = population projetée × prévalence, selon le scénario Insee {match['demographic_scenario']} "
                    f"et le scénario de besoin {match['need_scenario']} du scénario actif. Le taux rapporte ce nombre à la population totale tous âges. "
-                   "Ce n'est ni un recours observé, ni un nombre de psychiatres requis ; voir l'onglet Demande de soins.")
+                   "Ce n'est ni un recours observé, ni un nombre de psychiatres requis ; voir l'onglet Besoin de soins.")
     else:
         st.caption("Salariés = salariés hospitaliers + autres salariés. Libéraux = libéraux exclusifs + exercice mixte. Chaque personne est comptée une seule fois ; la part salariée est en %.")
     if card_detail is not None and not card_detail.empty:
@@ -3390,7 +3390,7 @@ def map_legend_details(scale_values, indicator):
     detail = (meaning + " " + method + " La position dans le dégradé est (valeur − minimum) / (maximum − minimum), "
               "bornée entre 0 et 1. Les valeurs hors bornes gardent leur valeur réelle dans la fiche mais prennent la couleur extrême. "
               "Les bornes utilisent toutes les années et projections DREES disponibles de l’indicateur dans le scénario actif "
-              "(pour la demande : les scénarios Insee et de besoin choisis). Elles restent fixes lors d’un changement d’année. "
+              "(pour le besoin : les scénarios Insee et de besoin choisis). Elles restent fixes lors d’un changement d’année. "
               "Gris : donnée indisponible, jamais zéro. La carte interactive utilise 101 nuances et une opacité de 66 % sur le fond ; "
               "le survol renforce l’opacité à 78 %. Le vert ne mesure pas la qualité ni l’accès réel aux soins.")
     return {"labels": labels, "midpoint": midpoint, "position": None if midpoint is None else (midpoint-vmin)/(vmax-vmin),
@@ -3644,7 +3644,7 @@ def policy_comparison(reference, context, matching_context, scenario, demand,
     if "persons_without_policy" in demand_before:
         demand_before["persons_with_need"] = demand_before.persons_without_policy
     elif any(p["active"] for p in scenario.get("politiques", [])):
-        raise ValueError("La demande avant politiques est indisponible ; comparaison impossible.")
+        raise ValueError("Le besoin avant politiques est indisponible ; comparaison impossible.")
     detail_before = compute_supply_demand(
         panel_before, demand_before, population, before["rapprochement"],
         matching_context["baseline"], matching_context["anchor"], activity)
@@ -3804,12 +3804,12 @@ def render_studies_content(reference, context, matching_context, scenario, deman
     st.subheader("Effet territorial des politiques publiques")
     st.write("Comparaison du scénario actif avec le même scénario sans ses politiques publiques : "
              "hausses de places de formation, hausse des installations de diplômés à l’étranger "
-             "et politiques nationales de demande, toutes neutralisées dans la situation avant.")
+             "et politiques nationales de prévention, toutes neutralisées dans la situation avant.")
     st.caption("Les hypothèses structurelles, la projection DREES, les scénarios Insee et de besoin, "
                "le périmètre, la productivité et les paramètres de cible sont identiques. "
                "Il s’agit d’un effet simulé conjoint, pas d’une estimation causale ni d’une comparaison entre deux années.")
     if matching is None:
-        st.info(matching_error or "Le rapprochement offre / demande est nécessaire pour calculer les soldes.")
+        st.info(matching_error or "Le rapprochement offre / besoin est nécessaire pour calculer les soldes.")
         return
     try:
         with st.spinner("Calcul du scénario contrefactuel sans politiques publiques…"):
@@ -3885,13 +3885,13 @@ def render_studies_content(reference, context, matching_context, scenario, deman
         "density": "(Effectif disponible − effectif cible) × 100 000 / population totale projetée. "
                    "Compare des territoires de tailles différentes ; ce n'est pas la densité brute de praticiens.",
         "acts": "Actes mobilisables pour le besoin sélectionné − actes nécessaires, divisés par la population totale. "
-                "C'est le même indicateur que dans Projections → Offre / demande.",
+                "C'est le même indicateur que dans Projections → Offre / besoin.",
     }
     st.caption(explanations[measure])
     st.caption(f"{len(shown)} département(s) affiché(s) sur {len(comparable)} comparables. "
                "Les statistiques ci-dessus restent nationales et en effectifs bruts, quels que soient le filtre et l'unité.")
     st.caption("Cercle creux : sans politiques ; cercle plein : avec politiques. Rouge : déficit ; vert : surplus ; "
-               "gris : à l'équilibre. La ligne verticale en zéro représente l'équilibre offre / demande. "
+               "gris : à l'équilibre. La ligne verticale en zéro représente l'équilibre offre / besoin. "
                "Le passage de gauche à droite de cette ligne signale une sortie du déficit. "
                "Survolez les points pour lire les valeurs exactes. Les départements sont triés selon leur solde initial dans l'unité choisie.")
     st.plotly_chart(policy_comparison_figure(shown, names, year, measure), width="stretch", key="evaluation_policy_chart",
@@ -3913,7 +3913,7 @@ def render_studies_page(app, scenarios_page):
             if excluded or scenario.get("politiques"):
                 demand = demand_outcomes(scenario.get("politiques", []), excluded)
             if demand is None:
-                st.info(app["demand_error"] or "Données de demande indisponibles.")
+                st.info(app["demand_error"] or "Données de besoin indisponibles.")
                 return
             matching_context = context
             if excluded:
@@ -3978,7 +3978,7 @@ def render_projections_page(app, scenarios_page):
     app = {**app, "demand": demand, "choices": local_choices, "labels": local_labels}
     if excluded:
         share = context["pediatric_shares"].set_index("annee").loc[anchor]
-        st.caption(f"Périmètre adulte : retrait uniforme de {100 * share.part:.2f} % de l'offre projetée ({share.pedopsychiatres:,.0f} / {share.total:,.0f} en {anchor}). Demande des moins de 18 ans exclue. Dans l'historique, le taux national de chaque année est utilisé.")
+        st.caption(f"Périmètre adulte : retrait uniforme de {100 * share.part:.2f} % de l'offre projetée ({share.pedopsychiatres:,.0f} / {share.total:,.0f} en {anchor}). Besoin des moins de 18 ans exclu. Dans l'historique, le taux national de chaque année est utilisé.")
     for message in policy_warnings(scenario.get("politiques", []), excluded):
         st.warning(message)
     matching, matching_error = None, None
@@ -3988,12 +3988,12 @@ def render_projections_page(app, scenarios_page):
             population, activity = optional_match_inputs()
             matching = ensure_matching(state, demand, population, scenario["rapprochement"], context, activity)
         else:
-            matching_error = "Les dossiers demand_projection/ et dataDemand/ doivent être présents pour calculer la demande."
+            matching_error = "Les dossiers demand_projection/ et dataDemand/ doivent être présents pour calculer le besoin."
     except (OSError, ValueError, KeyError, TypeError) as exc:
         matching_error = str(exc)
     tab_map, tab_trends, tab_status, tab_internat, tab_demand, tab_match, tab_method = st.tabs(
         ["Carte et indicateurs", "Dynamiques départementales", "Statuts d’exercice", "Internat national",
-         "Demande de soins", "Offre / demande", "Calibration et hypothèses"])
+         "Besoin de soins", "Offre / besoin", "Calibration et hypothèses"])
     with tab_map:
         scenario_drees, year = render_map_tab(app, df, demand, demand_error, matching, matching_error, scenario)
     shown_choice = f"Projection DREES : {scenario_drees} · année {year}, réglables sous la carte."

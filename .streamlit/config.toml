@@ -1,0 +1,4 @@
+# Thème clair imposé : l'interface (couleurs, cartes, encadrés) est conçue pour un fond clair.
+# Avec un thème défini ici, le menu « Settings » ne propose plus le choix clair / sombre.
+[theme]
+base = "light"

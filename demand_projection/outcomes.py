@@ -15,28 +15,28 @@ def prepare_outcomes(data: pd.DataFrame, base_year: int = 2026) -> pd.DataFrame:
     required = set(GROUP_KEYS + NUMERIC_COLUMNS + ["indicator", "label"])
     missing = required.difference(data.columns)
     if missing:
-        raise ValueError("Colonnes de demande absentes : " + ", ".join(sorted(missing)))
+        raise ValueError("Colonnes du besoin absentes : " + ", ".join(sorted(missing)))
     data = data.copy()
     if data[list(required)].isna().any().any():
-        raise ValueError("Les résultats de demande contiennent des valeurs manquantes.")
+        raise ValueError("Les résultats du besoin contiennent des valeurs manquantes.")
     for column in NUMERIC_COLUMNS:
         data[column] = pd.to_numeric(data[column], errors="raise")
     if not np.isfinite(data[NUMERIC_COLUMNS].to_numpy()).all():
-        raise ValueError("Les résultats de demande contiennent des valeurs non finies.")
+        raise ValueError("Les résultats du besoin contiennent des valeurs non finies.")
     if (data["year"] % 1 != 0).any():
-        raise ValueError("Les années de demande doivent être entières.")
+        raise ValueError("Les années du besoin doivent être entières.")
     if (data[["population_at_risk", "persons_with_need"]] < 0).any().any():
-        raise ValueError("Les effectifs de demande doivent être positifs ou nuls.")
+        raise ValueError("Les effectifs du besoin doivent être positifs ou nuls.")
     if not data["prevalence"].between(0, 1).all():
         raise ValueError("Les prévalences doivent être comprises entre 0 et 1.")
     if not np.allclose(data["persons_with_need"], data["population_at_risk"] * data["prevalence"], atol=1, rtol=1e-5):
-        raise ValueError("Les effectifs de demande ne correspondent pas aux prévalences.")
+        raise ValueError("Les effectifs du besoin ne correspondent pas aux prévalences.")
     if data.duplicated(GROUP_KEYS + ["indicator"]).any():
-        raise ValueError("Doublons département × année × scénarios × indicateur de demande.")
+        raise ValueError("Doublons département × année × scénarios × indicateur de besoin.")
     data["year"] = data["year"].astype(int)
     data = data.loc[(data["year"] >= base_year) & (data["indicator"] != ADULT_TOTAL)].copy()
     if data.empty:
-        raise ValueError(f"Aucun résultat de demande à partir de {base_year}.")
+        raise ValueError(f"Aucun résultat de besoin à partir de {base_year}.")
 
     components = data[data["indicator"].isin(ADULT_COMPONENTS)]
     if components.empty:

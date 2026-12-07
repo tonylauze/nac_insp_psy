@@ -1,4 +1,4 @@
-# Données et paramètres de projection de demande
+# Données et paramètres de projection du besoin
 
 Ce dossier est autonome : il ne dépend ni de `app.py` ni des fichiers de
 projection d'offre. Le script `demand_projection/run.py` exploite les onze
@@ -62,7 +62,7 @@ contexte ; il ne doit pas être calibré à partir de l'activité de soins.
 
 ## Exécution
 
-L'onglet « Demande de soins » de `app.py` utilise les sorties locales lorsqu'elles
+L'onglet « Besoin de soins » de `app.py` utilise les sorties locales lorsqu'elles
 sont plus récentes que les sources. À défaut, il calcule les résultats en mémoire
 à partir des fichiers versionnés, avec cache. Il fonctionne donc après un clone
 sans avoir à versionner le dossier `output/`. La commande ci-dessous reste
