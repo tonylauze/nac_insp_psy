@@ -22,7 +22,7 @@ import pickle
 from pathlib import Path
 
 CACHE_DIR = Path(__file__).resolve().parent / "cache"
-CACHE_FORMAT = 1  # À incrémenter si la structure des fichiers du cache change.
+CACHE_FORMAT = 2  # À incrémenter si la structure des fichiers du cache change.
 
 
 def _file_digest(path):
@@ -57,8 +57,10 @@ def disk_cached(function):
             tokens += [f"{name}={_argument_token(kwargs[name])}" for name in sorted(kwargs)]
         except (OSError, TypeError):
             return function(*args, **kwargs)
+        # Le nom du module n'entre pas dans l'empreinte : app.py s'appelle « __main__ »
+        # sous « streamlit run » mais « app » à l'import (tests, préparation du cache).
         digest = hashlib.sha256("\n".join(
-            [str(CACHE_FORMAT), function.__module__, function.__qualname__, source, *tokens]
+            [str(CACHE_FORMAT), function.__qualname__, source, *tokens]
         ).encode()).hexdigest()[:24]
         target = CACHE_DIR / f"{function.__name__}-{digest}.pkl"
         if target.is_file():
